@@ -1,6 +1,6 @@
 # Add a "## <version>" section to CHANGELOG.md, then push a version tag on main to release, for example:
 #   git tag 2026.12.11 && git push origin 2026.12.11
-# The workflow tests, builds, publishes a GitHub Release with the package, then commits the new
+# The workflow tests (test.yml), builds, publishes a GitHub Release with the package, then commits the new
 # omnisearch.plg to main, where Unraid checks for updates.
 name: Release
 
@@ -16,7 +16,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   release:
+    needs: test
     runs-on: ubuntu-24.04
     env:
       TAG: ${{ github.ref_name }}
@@ -37,13 +41,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Test
-        working-directory: tests
-        run: |
-          php --version | head -1
-          npm ci --no-audit --no-fund
-          npm test
 
       - name: Build
         run: ./build.sh "$TAG"
