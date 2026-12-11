@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommunityApplications>
+  <Profile>Omnisearch: a global search for the Unraid webGui. Push a keyboard shortcut on any page to search containers and settings pages, and to run container actions.</Profile>
+  <Icon>https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/images/omnisearch.png</Icon>
+  <WebPage>https://github.com/AntPerez69367/unraid-omnisearch</WebPage>
+</CommunityApplications>

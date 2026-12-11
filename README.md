@@ -188,8 +188,21 @@ the `.plg` downloads the package from the Release and checks its SHA-256.
 - `./build.sh [version]` builds locally into `archive/` (Node required); `./install-local.sh` builds and installs it on this server.
 - The repository uses SHA-256 object names, so the workflow checks out with `git` instead of `actions/checkout`.
 
+## Community Applications
+
+- `ca_profile.xml` (repository root, required by CA): the profile shown for this repository.
+- `templates/omnisearch.xml`: the plugin's CA listing. It points to `omnisearch.plg` on `main`, so releases need no change here.
+- `images/omnisearch.png`: the icon (256 × 256).
+
+Before submitting at https://ca.unraid.net/submit/new, run its Validate and Scan steps on this repository.
+Do not rename or transfer the repository after it is listed.
+
 ## Roadmap
 
 - Sources: VMs, shares, disks, plugins, FolderView folders, individual settings fields
   (Unraid's GUI Search parses these from `.page` files: see `dynamix.gui.search/include/exec.php`).
 - Cache the page list (it only changes when plugins are installed or updated).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
