@@ -1,19 +1,21 @@
 #!/bin/bash
 # Usage: ./build.sh [version]     (default version: today's date, YYYY.MM.DD)
-# Writes archive/omnisearch-<version>.txz and archive/omnisearch.plg. CHANGES (Markdown) fills the
-# plugin's change notes; the release workflow takes it from the tag message.
+# Writes archive/omnisearch-<version>.txz, archive/omnisearch.plg and archive/CHANGES.md (the version's
+# section of CHANGELOG.md, which must exist).
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME=omnisearch
 AUTHOR="${AUTHOR:-AntPerez69367}"
 REPO="${REPO:-AntPerez69367/unraid-omnisearch}"
 VERSION="${1:-$(date +%Y.%m.%d)}"
-CHANGES="${CHANGES:-- See the release notes on GitHub.}"
 [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[a-z]?$ ]] || { echo "Version must look like 2026.12.11 or 2026.12.11a" >&2; exit 1; }
 PKG="archive/$NAME-$VERSION.txz"
 STAGE=build/stage
 
 rm -rf "$STAGE" archive; mkdir -p archive "$STAGE"
+awk -v v="## $VERSION" '$0 == v { on = 1; next } on && /^## / { exit } on' CHANGELOG.md | sed '/./,$!d' > archive/CHANGES.md
+[[ -s archive/CHANGES.md ]] || { echo "CHANGELOG.md has no section \"## $VERSION\"" >&2; exit 1; }
+CHANGES="$(cat archive/CHANGES.md)"
 cp -r src/. "$STAGE/"
 node tools/build-translations.mjs "$STAGE/usr/local/emhttp/plugins/$NAME"
 tar --owner=root --group=root --mode='u+rwX,go+rX,go-w' --sort=name -C "$STAGE" -cJf "$PKG" usr

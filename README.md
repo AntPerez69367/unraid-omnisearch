@@ -163,19 +163,22 @@ Omnisearch is ready for translation; it ships in English only.
 
 Releases are built by GitHub Actions (`.github/workflows/release.yml`). On `main`:
 
+1. Add a `## <version>` section to `CHANGELOG.md`. It becomes the change notes in Unraid and on the Release.
+2. Tag and push:
+
 ```bash
-git tag -a 2026.12.11 -m "- Added X
-- Fixed Y"
+git tag 2026.12.11
 git push origin 2026.12.11
 ```
 
-The tag message becomes the change notes. The workflow runs the tests, runs `build.sh`, publishes a GitHub
+The workflow runs the tests, runs `build.sh`, publishes a GitHub
 Release with the package (`omnisearch-<version>.txz`) and `omnisearch.plg`, then commits `omnisearch.plg` to `main`.
 Unraid installs and updates from `https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/omnisearch.plg`;
 the `.plg` downloads the package from the Release and checks its SHA-256.
 
 - Versions are dates, `YYYY.MM.DD`, with a letter for a second release on one day (`2026.12.11a`).
 - The tag must be on `main`. A tag pushed by mistake: delete the tag and the Release before the next try.
+- `build.sh` stops if `CHANGELOG.md` has no section for the version.
 - `./build.sh [version]` builds locally into `archive/` (Node required); `./install-local.sh` builds and installs it on this server.
 - The repository uses SHA-256 object names, so the workflow checks out with `git` instead of `actions/checkout`.
 

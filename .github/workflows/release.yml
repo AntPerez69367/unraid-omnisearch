@@ -1,7 +1,7 @@
-# Push a version tag on main to release, for example:
-#   git tag -a 2026.12.11 -m "- Added X" && git push origin 2026.12.11
-# The tag message becomes the change notes. The workflow tests, builds, publishes a GitHub Release
-# with the package, then commits the new omnisearch.plg to main, where Unraid checks for updates.
+# Add a "## <version>" section to CHANGELOG.md, then push a version tag on main to release, for example:
+#   git tag 2026.12.11 && git push origin 2026.12.11
+# The workflow tests, builds, publishes a GitHub Release with the package, then commits the new
+# omnisearch.plg to main, where Unraid checks for updates.
 name: Release
 
 on:
@@ -46,12 +46,10 @@ jobs:
           npm test
 
       - name: Build
-        run: |
-          git tag -l --format='%(contents)' "$TAG" > "$RUNNER_TEMP/changes.md"
-          CHANGES="$(cat "$RUNNER_TEMP/changes.md")" ./build.sh "$TAG"
+        run: ./build.sh "$TAG"
 
       - name: Publish the GitHub release
-        run: gh release create "$TAG" archive/omnisearch-"$TAG".txz archive/omnisearch.plg --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/changes.md"
+        run: gh release create "$TAG" archive/omnisearch-"$TAG".txz archive/omnisearch.plg --verify-tag --title "$TAG" --notes-file archive/CHANGES.md
 
       # After the release, so that omnisearch.plg never points to a package that is not there yet.
       - name: Commit omnisearch.plg to main

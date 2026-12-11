@@ -1,0 +1,20 @@
+# Changelog
+
+Versions are release dates (`YYYY.MM.DD`, with a letter for a second release on one day): Unraid compares
+plugin versions as text. Each release's section becomes its change notes in Unraid's plugin manager.
+
+## 2026.12.11
+
+Initial release. Requires Unraid 7.0.0 or later.
+
+- Global search on every webGui page: push Ctrl+Space to open a search box, type, and push Enter.
+- Searches Docker containers and webGui pages. A translated page is also found by its English name.
+- Container actions from the search box: Open WebUI, Logs, Console, Start, Stop, Restart, and Show in Docker tab.
+- Favorites: click the star on a result. Push Alt+↑ or Alt+↓ to move a favorite. Favorites are saved on the
+  flash drive, so all browsers show the same list. The first list comes from Unraid's Favorites tab.
+- Recent: the last 5 items that you opened, saved in the browser.
+- Settings (Settings → User Utilities → Omnisearch): the keyboard shortcut, with warnings for shortcuts that
+  replace a browser or Unraid function; which lists show when the search box is empty, and their order.
+- The search box opens at once from a browser cache, and gets the current data in the background.
+- Colours follow the Unraid theme (white, black, azure, and gray).
+- Ready for translation.
