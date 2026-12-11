@@ -1,0 +1,9 @@
+{
+  "name": "omnisearch-tests",
+  "private": true,
+  "description": "Runs the real omnisearch.js with Unraid's jQuery in jsdom, against a fake server.",
+  "scripts": {
+    "test": "node cache.test.js /usr/local/emhttp/webGui/javascript/dynamix.js ../src/usr/local/emhttp/plugins/omnisearch/javascript/omnisearch.js"
+  },
+  "devDependencies": { "jsdom": "^24.0.0" }
+}

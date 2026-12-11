@@ -1,0 +1,141 @@
+# Omnisearch for Unraid
+
+A Spotlight-style search for the Unraid webGui. Push **Ctrl+Space** on a webGui page.
+The page becomes dark and a search box opens. Type to find a container or a page.
+You can also start, stop, or restart a container from the search box.
+
+Unraid 7.0 or later is necessary.
+
+## Using it
+
+| Key | Function |
+|---|---|
+| Ctrl+Space | Opens or closes the search box |
+| ↑ ↓ | Selects a result |
+| ← → | Selects an action for the result (put the cursor at the end of the text first) |
+| Enter | Does the selected action (the first action if you do not select one) |
+| Esc, or click outside the box | Closes the search box |
+
+Container actions: Open WebUI, Logs, Console, Start, Stop, Restart, Show in Docker tab.
+Before Omnisearch stops a container, it asks you to confirm.
+
+### Favorites
+
+When the search box is empty, it shows your favorites. The first favorite is selected,
+so the shortcut and then Enter opens it.
+
+- To add or remove a favorite, click the star on a result.
+- To move a favorite, select it and push Alt + ↑ or Alt + ↓.
+- If a container is removed, its favorite shows "Not found". Click the star to remove it.
+
+The list is in `/boot/config/plugins/omnisearch/favorites.json`. All browsers use the same list.
+On first use, Omnisearch copies the pages from the Unraid Favorites tab into the list.
+
+### Recent
+
+Under the favorites, the empty search box shows the last 5 items that you opened.
+Favorites are not shown again in Recent. To empty the list, click **Clear**.
+
+Recent items are kept in the browser (localStorage), not on the flash drive.
+Each browser has its own list. This prevents many small writes to the Unraid flash device.
+
+### Settings for the lists
+
+On **Settings → User Utilities → Omnisearch**:
+
+| Setting | Control | Function |
+|---|---|---|
+| Keyboard shortcut | Click, then push the new keys | Opens and closes Omnisearch. |
+| Display order | List: eye (show / hide), up and down arrows | The lists that show in an empty search box, and their order. Enter in an empty search box opens the first item of the top list. A hidden list keeps its position. Hiding Favorites also removes the stars (the saved favorites stay). Hiding Recent stops the record of opened items. |
+
+To change the shortcut, open **Settings → User Utilities → Omnisearch**, or click the cog in the search box.
+Click the shortcut, then push the new keys. Click **Apply**. The new shortcut operates after the page loads again.
+
+The page does not let you use shortcuts that the browser keeps (Ctrl+T, Ctrl+W, and others).
+It shows a warning if a shortcut replaces a different function, for example Ctrl+K (Unraid GUI Search) or Ctrl+F (Find).
+The setting is in `/boot/config/plugins/omnisearch/omnisearch.cfg`, for example `HOTKEY="alt+space"`.
+
+User-facing text follows ASD-STE100 (Simplified Technical English). Keep new text in the same style:
+short sentences, active voice, one instruction in each sentence, approved words ("push" a key, "select", "operates").
+
+## Layout
+
+```
+src/usr/local/emhttp/plugins/omnisearch/   what gets installed
+  Omnisearch.page        Menu="Buttons": included on every webGui page; loads the JS/CSS
+  OmnisearchSettings.page   Settings → User Utilities → Omnisearch (shortcut recorder)
+  default.cfg            default settings (overridden by /boot/config/plugins/omnisearch/omnisearch.cfg)
+  include/index.php      builds the search list as JSON (one function per source), plus the favorites
+  include/favorites.php  POST add / remove / move a favorite
+  include/lib-favorites.php  favorites storage (load, save, id check)
+  include/lib-settings.php   list order and show/hide settings
+  javascript/omnisearch.js   hotkey, overlay, fuzzy matching, actions
+  styles/omnisearch.css  overlay styles, light and dark
+omnisearch.plg.in        plugin installer template (build.sh fills in version and MD5)
+build.sh                 makes archive/omnisearch-<version>.txz and omnisearch.plg
+dev-sync.sh              copies src/ into the live webGui for quick testing (lost at reboot)
+install-local.sh         builds and installs the plugin properly from the local package
+```
+
+## Developing
+
+```bash
+./dev-sync.sh            # copy into /usr/local/emhttp/plugins/omnisearch, then reload the browser
+./dev-sync.sh remove     # take it out again
+
+# test the index without a browser:
+cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /mnt/user/projects/unraid-omnisearch/src/usr/local/emhttp/plugins/omnisearch/include/index.php | head -c 600
+```
+
+### Tests
+
+`tests/cache.test.js` runs the real `omnisearch.js` with Unraid's jQuery in jsdom, against a fake server:
+instant open from the browser cache, first-load prefill, background refresh, optimistic favorites and rollback, selection kept by id.
+
+```bash
+cd tests && npm install && npm test      # on the Unraid server (uses its dynamix.js)
+```
+
+### Browser cache
+
+The search list and favorites are kept in localStorage (`omnisearch.index.v1`). Omnisearch draws from it at once
+when it opens, then gets the current data from the server and redraws only if something changed.
+Star changes show at once and roll back if the save fails.
+In a browser without a cache, Omnisearch fills the cache once after the first page load, when the page is idle.
+With a cache, nothing is fetched until Omnisearch opens. Change the cache key if the item format changes.
+
+### Adding a search source
+
+Write a function in `include/index.php` that returns items, and add its name to `$sources`.
+Each item:
+
+```php
+['type' => 'share', 'id' => 'share:media', 'title' => 'media', 'subtitle' => 'User share',
+ 'icon' => 'fa-folder', 'url' => '/Shares/Share?name=media',
+ 'actions' => [['id' => 'open', 'label' => 'Open']]]
+```
+
+`open` navigates to `url`. New action ids need a `case` in `run()` in `omnisearch.js`.
+If a source can fail, let it throw: the index logs it and still returns the other sources.
+
+### Notes on the webGui
+
+- POSTs from the page get `csrf_token` added automatically (`$.ajaxPrefilter` in the webGui).
+- Container start/stop/restart reuse Unraid's own `dynamix.docker.manager/include/Events.php`,
+  which expects the container **ID**.
+- `DockerClient.php` must be loaded at file scope: it sets globals its methods read.
+- `DockerTemplates::getAllInfo()` resolves WebUI URLs (`[IP]`, `[PORT:x]`) and icons like the Docker tab.
+
+## Releasing
+
+1. `AUTHOR` and `REPO` at the top of `build.sh` default to this repository (export them to override).
+2. `./build.sh` (version defaults to today, `YYYY.MM.DD`).
+3. Commit `omnisearch.plg` and `archive/omnisearch-<version>.txz`, push to `main`.
+4. Install on any server from Plugins → Install Plugin with
+   `https://raw.githubusercontent.com/<REPO>/main/omnisearch.plg`.
+
+## Roadmap
+
+- Sources: VMs, shares, disks, plugins, FolderView folders, individual settings fields
+  (Unraid's GUI Search parses these from `.page` files: see `dynamix.gui.search/include/exec.php`).
+- Cache the page list (it only changes when plugins are installed or updated).

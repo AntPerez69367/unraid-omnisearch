@@ -1,0 +1,212 @@
+Menu="Utilities"
+Title="Omnisearch"
+Icon="search"
+Tag="search"
+---
+<?php
+require_once "$docroot/plugins/dynamix/include/Wrappers.php";
+require_once "$docroot/plugins/omnisearch/include/lib-settings.php";
+$omniCfg = parse_plugin_cfg('omnisearch');
+$omniHotkey = htmlspecialchars($omniCfg['HOTKEY'] ?? 'ctrl+space', ENT_QUOTES);
+$omniFav    = ($omniCfg['FAVORITES'] ?? 'yes') === 'no' ? 'no' : 'yes';
+$omniRecent = ($omniCfg['RECENT'] ?? 'yes') === 'no' ? 'no' : 'yes';
+$omniOrder  = implode(',', omni_list_order($omniCfg));
+?>
+<!-- Styles: styles/omnisearch.css, all scoped under #omnisearch-settings (the form) with omnisearch-settings-* names.
+     Elements that use Unraid styling on purpose keep Unraid names: Default/Apply/Done, buttons-spaced, inline_help. -->
+
+<form markdown="1" id="omnisearch-settings" name="omnisearch_settings" method="POST" action="/update.php" target="progressFrame">
+<input type="hidden" name="#file" value="omnisearch/omnisearch.cfg">
+<input type="hidden" name="HOTKEY" id="omnisearch-settings-hotkey" value="<?=$omniHotkey?>">
+
+_(Keyboard shortcut)_:
+: <span class="omnisearch-settings-setting"><span id="omnisearch-settings-recorder" class="omnisearch-settings-recorder" role="button" tabindex="0" data-omnisearch-settings-record title="_(Click to change the shortcut)_"></span></span>
+
+<div id="omnisearch-settings-panel" class="omnisearch-settings-panel" role="status" hidden><i class="fa"></i><span class="omnisearch-settings-panel-text"></span></div>
+
+<blockquote class="inline_help">
+:omnisearch_settings_hotkey_plug:
+<p>To change the shortcut, click it. Then push the new keys, for example <strong>Alt + Space</strong> or <strong>Ctrl + /</strong>.
+To stop without a change, push <strong>Esc</strong>.</p>
+<p>Use Ctrl, Alt, or Cmd/Win in the shortcut. You can use the function keys F1 to F12 alone.</p>
+<p>The shortcut uses the position of the key, not the letter on the key. It operates the same on all keyboard layouts.</p>
+<p>The browser or the operating system keeps some shortcuts. This page does not let you use these shortcuts.
+It shows a warning if a shortcut replaces a different function.</p>
+<p><strong>Default</strong> sets all settings on this page to their default values. To save the change, click <strong>Apply</strong>.</p>
+:end
+</blockquote>
+
+_(Display order)_:
+: <span class="omnisearch-settings-setting"><input type="hidden" name="FAVORITES" class="omnisearch-settings-opt" value="<?=$omniFav?>" data-default="yes"><input type="hidden" name="RECENT" class="omnisearch-settings-opt" value="<?=$omniRecent?>" data-default="yes"><input type="hidden" name="ORDER" id="omnisearch-settings-order" value="<?=htmlspecialchars($omniOrder, ENT_QUOTES)?>" data-default="favorites,recent"><span id="omnisearch-settings-order-list" class="omnisearch-settings-order" role="list"></span></span>
+
+<blockquote class="inline_help">
+:omnisearch_settings_order_plug:
+<p>Sets the lists that show when the search box is empty, and their order.</p>
+<p>To show or hide a list, click its eye. To move a list, click its up or down arrow.
+A list that you hide keeps its position.</p>
+<p>If you push Enter in an empty search box, Omnisearch opens the first item of the top list.</p>
+<p><strong>Favorites</strong>: if you hide this list, Omnisearch also removes the stars. Omnisearch keeps your favorites.</p>
+<p><strong>Recent</strong>: the last 5 items that you opened. If you hide this list, Omnisearch does not record the items that you open.</p>
+:end
+</blockquote>
+
+<input type="button" id="omnisearch-settings-reset" value="_(Default)_">
+: <span class="buttons-spaced">
+    <input type="submit" id="omnisearch-settings-apply" value="_(Apply)_" disabled>
+    <input type="button" value="_(Done)_" onclick="done()">
+  </span>
+</form>
+
+<script>
+$(function () {
+  const os = window.omnisearch;
+  const DEFAULT = 'ctrl+space';
+  const $hidden = $('#omnisearch-settings-hotkey'), $rec = $('#omnisearch-settings-recorder'), $panel = $('#omnisearch-settings-panel'), $apply = $('#omnisearch-settings-apply');
+  const saved = $hidden.val();
+  // Unraid's _( )_ translation turns quotes into HTML entities (&apos;); decode before showing as text.
+  const plain = s => $('<textarea>').html(s).text();
+  // This page controls Apply, so that an error in the shortcut always keeps Apply disabled.
+  // FAVORITES and RECENT are hidden inputs ("yes" / "no") that the eye buttons in the list change.
+  const $opts = $('input.omnisearch-settings-opt'), $order = $('#omnisearch-settings-order'), $olist = $('#omnisearch-settings-order-list');
+  const savedOpts = $opts.map((i, el) => $(el).val()).get(), savedOrder = $order.val();
+  let hotkeyError = false;
+  function updateApply() {
+    const changed = $hidden.val() !== saved || $order.val() !== savedOrder ||
+      $opts.get().some((el, i) => $(el).val() !== savedOpts[i]);
+    $apply.prop('disabled', !changed || hotkeyError);
+  }
+
+  // Display order: one row per list,  (spans, not <ol>/<li>: Markdown moves block elements out of the <dd>)
+  // with up and down arrows. The value is saved as ORDER="a,b".
+  const LIST_NAMES = { favorites: plain('_(Favorites)_'), recent: plain('_(Recent)_') };
+  const $shownInput = name => $(`input[name=${name.toUpperCase()}]`);
+  const isShown = name => $shownInput(name).val() !== 'no';
+  function drawOrder(focus) {
+    const order = $order.val().split(',');
+    $olist.empty();
+    order.forEach((name, i) => {
+      const $row = $('<span class="omnisearch-settings-order-item" role="listitem">').toggleClass('omnisearch-settings-order-hidden', !isShown(name));
+      $row.append($('<span class="omnisearch-settings-order-num">').text(i + 1));
+      $row.append($('<span class="omnisearch-settings-order-name">').text(LIST_NAMES[name] || name));
+      const $moves = $('<span class="omnisearch-settings-order-moves">').appendTo($row);
+      const shown = isShown(name);
+      const eyeLabel = shown ? plain('_(Hide)_') : plain('_(Show)_');
+      $('<button type="button" class="omnisearch-settings-order-btn omnisearch-settings-order-eye">')
+        .attr({ title: eyeLabel, 'aria-label': `${eyeLabel}: ${LIST_NAMES[name]}`, 'aria-pressed': String(shown), 'data-dir': 'eye' })
+        .append($('<i class="fa">').addClass(shown ? 'fa-eye' : 'fa-eye-slash'))
+        .on('click', () => {
+          $shownInput(name).val(shown ? 'no' : 'yes');
+          drawOrder({ name, dir: 'eye' });
+          updateApply();
+        })
+        .appendTo($moves);
+      [['up', -1, 'fa-chevron-up', plain('_(Move up)_')], ['down', 1, 'fa-chevron-down', plain('_(Move down)_')]].forEach(([dir, step, icon, label]) => {
+        const to = i + step;
+        $('<button type="button" class="omnisearch-settings-order-btn">').attr({ title: label, 'aria-label': `${label}: ${LIST_NAMES[name]}`, 'data-dir': dir })
+          .prop('disabled', to < 0 || to >= order.length)
+          .append($('<i class="fa">').addClass(icon))
+          .on('click', () => {
+            [order[i], order[to]] = [order[to], order[i]];
+            $order.val(order.join(','));
+            drawOrder({ name, dir });
+            updateApply();
+          })
+          .appendTo($moves);
+      });
+      $row.attr('data-list', name);
+      $olist.append($row);
+    });
+    if (focus) {   // keep keyboard focus on the same button of the row; use another button if this one is now disabled
+      const $btns = $olist.find(`.omnisearch-settings-order-item[data-list=${focus.name}] .omnisearch-settings-order-btn`);
+      ($btns.filter(`[data-dir=${focus.dir}]:not(:disabled)`)[0] || $btns.filter(':not(:disabled)')[0] || {focus(){}}).focus();
+    }
+  }
+  let recording = false;
+
+  function showPanel(level, text) {
+    if (!text) { $panel.attr('hidden', true); return; }
+    $panel.removeClass('omnisearch-settings-panel-warn omnisearch-settings-panel-error').addClass('omnisearch-settings-panel-' + level).removeAttr('hidden');
+    $panel.find('.fa').attr('class', 'fa ' + (level === 'error' ? 'fa-times-circle' : 'fa-exclamation-triangle'));
+    $panel.find('.omnisearch-settings-panel-text').text(plain(text));
+  }
+
+  if (!os) { showPanel('error', '_(The Omnisearch script did not load. Reload the page.)_'); return; }
+
+  // Shortcuts that the browser keeps. A web page cannot use them.
+  const BLOCKED = ['ctrl+t', 'ctrl+w', 'ctrl+n', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+w', 'ctrl+tab', 'ctrl+shift+tab',
+                   'meta+t', 'meta+w', 'meta+n', 'meta+q', 'meta+shift+t', 'meta+shift+n', 'meta+tab', 'alt+f4', 'alt+tab'];
+  // Text follows ASD-STE100: short sentences, active voice, one instruction per sentence.
+  const WARN = {
+    'ctrl+k':     "_(Ctrl + K opens the Unraid GUI Search. Omnisearch replaces it.)_",
+    'meta+k':     "_(Cmd + K opens the Unraid GUI Search on a Mac. Omnisearch replaces it.)_",
+    'ctrl+space': "_(Some Windows and Linux computers use Ctrl + Space to change the keyboard language. If Omnisearch does not open, select a different shortcut.)_",
+    'meta+space': "_(On a Mac, Cmd + Space opens Spotlight. The browser does not get this shortcut. Select a different shortcut.)_",
+    'ctrl+f': "_(This shortcut replaces Find in the browser.)_",          'meta+f': "_(This shortcut replaces Find in the browser.)_",
+    'ctrl+l': "_(This shortcut replaces the address bar shortcut in the browser.)_", 'meta+l': "_(This shortcut replaces the address bar shortcut in the browser.)_",
+    'ctrl+r': "_(This shortcut replaces Reload in the browser.)_",        'meta+r': "_(This shortcut replaces Reload in the browser.)_",
+    'ctrl+p': "_(This shortcut replaces Print in the browser.)_",         'ctrl+s': "_(This shortcut replaces Save in the browser.)_",
+  };
+
+  function check(spec) {
+    if (BLOCKED.includes(spec)) return ['error', "_(The browser keeps this shortcut. Select a different shortcut.)_"];
+    const hk = os.parseHotkey(spec);
+    if (!hk.ctrl && !hk.alt && !hk.meta && !/^f([1-9]|1[0-2])$/.test(hk.code))
+      return ['error', "_(Add Ctrl, Alt, or Cmd/Win. If you do not, the shortcut opens Omnisearch when you type.)_"];
+    if (WARN[spec]) return ['warn', WARN[spec]];
+    return ['', ''];
+  }
+
+  // Draw the shortcut as key caps: Ctrl + Space -> [Ctrl] + [Space]
+  function drawKeys(spec) {
+    $rec.empty().removeClass('omnisearch-settings-recording');
+    os.formatHotkey(spec).split(' + ').forEach((k, i) => {
+      if (i) $rec.append($('<span class="omnisearch-settings-plus">').text('+'));
+      $rec.append($('<kbd class="omnisearch-settings-kbd">').text(k));
+    });
+  }
+
+  function show(spec) {
+    drawKeys(spec);
+    const [level, text] = check(spec);
+    showPanel(level, text);
+    hotkeyError = level === 'error';
+    updateApply();
+  }
+
+  function set(spec) { $hidden.val(spec); show(spec); }
+
+  function startRecording() {
+    if (recording) return;
+    recording = true;
+    $rec.addClass('omnisearch-settings-recording').empty().append($('<span class="omnisearch-settings-prompt">').text(plain('_(Push the new keys. Push Esc to stop.)_')));
+    showPanel('', '');
+    $rec.trigger('focus');
+  }
+  function stopRecording() { if (recording) { recording = false; show($hidden.val()); } }
+
+  $rec.on('click', startRecording);
+  $rec.on('blur', stopRecording);
+  $rec.on('keydown', function (e) {
+    if (!recording) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startRecording(); }   // keyboard access
+      return;
+    }
+    if (e.key === 'Tab') return;                                // let Tab move focus as usual
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey) { stopRecording(); return; }
+    const spec = os.hotkeyFromEvent(e.originalEvent);
+    if (!spec) return;                                          // modifier alone: keep waiting
+    recording = false;
+    set(spec);
+  });
+  $('#omnisearch-settings-reset').on('click', () => {
+    $opts.each((i, el) => $(el).val($(el).data('default')));
+    $order.val($order.data('default'));
+    drawOrder();
+    set(DEFAULT);
+  });
+  drawOrder();
+
+  show(saved);
+});
+</script>

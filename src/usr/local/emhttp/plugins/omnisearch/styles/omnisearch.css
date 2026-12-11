@@ -1,0 +1,209 @@
+/* Omnisearch styles: the search overlay and the settings page.
+ *
+ * Colours: all colours come from the --omni-* tokens below. Each token maps to an Unraid 7 theme
+ * variable that the white, black, azure and gray themes all define, so Omnisearch follows the theme.
+ * The second value in each var() is a fallback for themes without the variable.
+ * Do not use a literal colour outside this block.
+ *
+ * Names: every class and id starts with omni-. Unraid's base styles already use plain names
+ * (span.warn, .error, ...), and those rules would apply to ours. */
+:root {
+  /* surfaces */
+  --omni-surface:     var(--background-color, #f2f2f2);         /* box, key caps */
+  --omni-surface-alt: var(--mild-background-color, #e8e8e8);    /* footer */
+  --omni-hover:       var(--hover-table-row-background-color, rgba(0,0,0,.05));
+  /* text */
+  --omni-text:        var(--text-color, #1c1c1c);
+  --omni-muted:       var(--alt-text-color, #909090);
+  /* lines */
+  --omni-border:      var(--border-color, #d3d3d3);
+  --omni-line:        var(--hr-color, #cccccc);                 /* separators inside the box */
+  --omni-strong:      var(--input-border-color, #1d1b1b);       /* outline of Unraid form fields */
+  /* status (same in all themes) */
+  --omni-danger:      var(--brand-red, #e22828);
+  --omni-warn:        var(--orange-300, #e68a00);               /* Unraid's warning text colour */
+  --omni-running:     var(--green-200, #33cc33);                /* Docker tab "started" orb */
+  --omni-stopped:     var(--gray-500, #808080);
+  /* derived */
+  --omni-backdrop:    color-mix(in srgb, var(--gray-900, #000) 50%, transparent);
+  --omni-shadow:      0 20px 60px color-mix(in srgb, var(--gray-900, #000) 40%, transparent);
+}
+
+/* ---------- key caps (search box and settings page) ---------- */
+#omnisearch .omni-kbd,
+#omnisearch-settings .omnisearch-settings-kbd {
+  display: inline-block; min-width: 1.6em; padding: 2px 9px; text-align: center;
+  font: 600 0.95em/1.5 inherit; color: var(--omni-text); background: var(--omni-surface);
+  border: 1px solid color-mix(in srgb, var(--omni-text) 30%, transparent); border-radius: 5px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--omni-text) 30%, transparent);
+}
+#omnisearch .omni-kbd.omni-kbd-small { min-width: 1.2em; padding: 0 5px; font-size: 0.9em; box-shadow: 0 1px 0 color-mix(in srgb, var(--omni-text) 30%, transparent); }
+
+/* ---------- overlay ---------- */
+#omnisearch {
+  position: fixed; inset: 0; z-index: 100000;
+  background: var(--omni-backdrop); backdrop-filter: blur(2px);
+  font-family: inherit;
+}
+#omnisearch .omni-box {
+  position: absolute; top: 18vh; left: 50%; transform: translateX(-50%);
+  width: min(640px, 92vw); max-height: 64vh; display: flex; flex-direction: column;
+  background: var(--omni-surface); color: var(--omni-text);
+  border: 1px solid var(--omni-border); border-radius: 12px;
+  box-shadow: var(--omni-shadow); overflow: hidden;
+}
+#omnisearch .omni-input {
+  width: 100%; max-width: none; box-sizing: border-box; margin: 0; padding: 16px 18px;
+  font-size: 1.25em; border: 0; border-bottom: 1px solid var(--omni-line); border-radius: 0;
+  background: transparent; color: var(--omni-text); outline: none;
+}
+#omnisearch .omni-input::placeholder { color: var(--omni-muted); }
+/* Group headings inside the result list (Favorites, Recent). */
+#omnisearch .omni-section {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 10px 4px 13px; font-size: 0.8em; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--omni-muted); cursor: default;
+}
+#omnisearch .omni-section:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--omni-line); }
+#omnisearch .omni-section .omni-key-hint, #omnisearch .omni-clear { font-weight: normal; text-transform: none; letter-spacing: normal; }
+#omnisearch .omni-clear { color: var(--omni-muted); text-decoration: none; }
+#omnisearch .omni-clear:hover { color: var(--omni-text); text-decoration: underline; }
+#omnisearch .omni-results { list-style: none; margin: 0; padding: 6px; overflow-y: auto; }
+#omnisearch .omni-results:empty { display: none; }
+#omnisearch .omni-item {
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px;
+  border-radius: 8px; border-left: 3px solid transparent; cursor: pointer;
+}
+#omnisearch .omni-item:hover { background: var(--omni-hover); }
+#omnisearch .omni-item.selected { background: var(--omni-hover); border-left-color: var(--omni-strong); }
+#omnisearch .omni-icon { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; }
+#omnisearch .omni-icon img { max-width: 28px; max-height: 28px; border-radius: 4px; }
+#omnisearch .omni-icon .fa { font-size: 18px; color: var(--omni-muted); }
+#omnisearch .omni-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#omnisearch .omni-title { font-weight: 600; }
+#omnisearch .omni-sub { font-size: 0.85em; color: var(--omni-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#omnisearch .omni-state { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8em; color: var(--omni-muted); text-transform: capitalize; }
+#omnisearch .omni-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+#omnisearch .omni-state.running::before { background: var(--omni-running); }
+#omnisearch .omni-state.stopped::before { background: var(--omni-stopped); }
+/* Favorite star: always visible when on; otherwise only on the hovered or selected row. */
+#omnisearch .omni-star {
+  flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  margin: 0; padding: 0; min-width: 0; border: 0; border-radius: 6px; background: none; box-shadow: none;
+  color: var(--omni-muted); cursor: pointer; visibility: hidden;
+}
+#omnisearch .omni-item:hover .omni-star, #omnisearch .omni-item.selected .omni-star, #omnisearch .omni-star.omni-star-on { visibility: visible; }
+#omnisearch .omni-star:hover { background: var(--omni-hover); color: var(--omni-text); }
+#omnisearch .omni-star.omni-star-on { color: var(--omni-text); }
+#omnisearch .omni-star .fa { font-size: 16px; }
+#omnisearch .omni-item.omni-missing .omni-title { color: var(--omni-muted); text-decoration: line-through; }
+#omnisearch .omni-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#omnisearch .omni-action {
+  margin: 0; padding: 3px 10px; min-width: 0; font-size: 0.85em; line-height: 1.4;
+  border: 1px solid var(--omni-border); border-radius: 6px;
+  background: var(--omni-surface); color: var(--omni-text); cursor: pointer;
+  text-transform: none; letter-spacing: normal; box-shadow: none;
+}
+#omnisearch .omni-action:hover { border-color: var(--omni-strong); }
+/* Active action: the theme's text and background colours swapped, so it stands out in every theme. */
+#omnisearch .omni-action.active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
+#omnisearch .omni-status { padding: 0 18px; font-size: 0.9em; color: var(--omni-muted); }
+#omnisearch .omni-status:not(:empty) { padding: 8px 18px; }
+#omnisearch .omni-hint {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 12px 8px 18px; font-size: 0.8em; color: var(--omni-muted);
+  background: var(--omni-surface-alt); border-top: 1px solid var(--omni-line);
+}
+#omnisearch .omni-keys { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+#omnisearch .omni-key-hint { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+#omnisearch .omni-settings {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 6px; color: var(--omni-muted); text-decoration: none;
+}
+#omnisearch .omni-settings .fa { font-size: 16px; transition: transform .3s; }
+#omnisearch .omni-settings:hover { background: var(--omni-hover); color: var(--omni-text); }
+#omnisearch .omni-settings:hover .fa { transform: rotate(60deg); }
+
+/* ---------- settings page: everything under #omnisearch-settings (the settings form) ---------- */
+/* Layout: a centered block, 35% of the page wide, but never narrower than its content
+   (label column + gap + the Display order list). Labels are left-aligned in a fixed label column;
+   values line up in the value column. The warning and help boxes span the full block.
+   Below 769px Unraid stacks each label above its value; the block then uses the full width. */
+#omnisearch-settings {
+  --omnisearch-settings-width: 35%;
+  --omnisearch-settings-label-width: 12em;   /* em, not rem: Unraid sets the root to 62.5% (1rem = 10px) */
+  --omnisearch-settings-gap: 2rem;
+  --omnisearch-settings-value-width: 300px;  /* the Display order list */
+}
+@media (min-width: 769px) {
+  #omnisearch-settings {
+    width: max(var(--omnisearch-settings-width),
+               calc(var(--omnisearch-settings-label-width) + var(--omnisearch-settings-gap) + var(--omnisearch-settings-value-width)));
+    max-width: 100%; margin-left: auto; margin-right: auto;
+  }
+  #omnisearch-settings dl { grid-template-columns: var(--omnisearch-settings-label-width) minmax(0, 1fr); column-gap: var(--omnisearch-settings-gap); }
+  #omnisearch-settings dt { text-align: left; }
+}
+#omnisearch-settings blockquote.inline_help { width: 100%; max-width: 100%; margin: 0 0 1rem; }
+/* Unraid 7 makes <dd> a flex column that stretches its children: .omnisearch-settings-setting sets its own width. */
+#omnisearch-settings .omnisearch-settings-setting { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; align-self: flex-start; max-width: 560px; }
+#omnisearch-settings .omnisearch-settings-recorder {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+  border: 1px solid var(--omni-border); border-radius: 8px; background: none;
+  cursor: pointer; outline: none; transition: border-color .15s, box-shadow .15s;
+}
+#omnisearch-settings .omnisearch-settings-recorder:hover, #omnisearch-settings .omnisearch-settings-recorder:focus-visible { border-color: var(--omni-muted); }
+#omnisearch-settings .omnisearch-settings-recorder.omnisearch-settings-recording { border-color: var(--omni-muted); box-shadow: 0 0 0 3px color-mix(in srgb, var(--omni-muted) 30%, transparent); }
+#omnisearch-settings .omnisearch-settings-plus { color: var(--omni-muted); }
+#omnisearch-settings .omnisearch-settings-prompt { font-style: italic; animation: omnisearch-settings-pulse 1.2s ease-in-out infinite; }
+@keyframes omnisearch-settings-pulse { 50% { opacity: .4; } }
+
+/* Warning / error panel directly under the shortcut. */
+/* Under the shortcut row, from the label edge to the right edge of the values. */
+#omnisearch-settings .omnisearch-settings-panel {
+  display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; width: 100%; margin: -0.5rem 0 1rem;
+  padding: 10px 12px; border: 1px solid; border-left-width: 4px; border-radius: 6px; line-height: 1.45;
+  color: var(--omni-text);
+}
+#omnisearch-settings .omnisearch-settings-panel[hidden] { display: none; }
+#omnisearch-settings .omnisearch-settings-panel .fa { margin-top: 2px; font-size: 1.1em; }
+#omnisearch-settings .omnisearch-settings-panel.omnisearch-settings-panel-warn {
+  border-color: color-mix(in srgb, var(--omni-warn) 50%, transparent); border-left-color: var(--omni-warn);
+  background: color-mix(in srgb, var(--omni-warn) 10%, transparent);
+}
+#omnisearch-settings .omnisearch-settings-panel.omnisearch-settings-panel-warn .fa { color: var(--omni-warn); }
+#omnisearch-settings .omnisearch-settings-panel.omnisearch-settings-panel-error {
+  border-color: color-mix(in srgb, var(--omni-danger) 45%, transparent); border-left-color: var(--omni-danger);
+  background: color-mix(in srgb, var(--omni-danger) 8%, transparent);
+}
+#omnisearch-settings .omnisearch-settings-panel.omnisearch-settings-panel-error .fa { color: var(--omni-danger); }
+
+/* Display order: one rounded container, rows highlight on hover, compact arrow pair at the right.
+   Selectors start with the list id: Unraid's button[type="button"] rules outrank a plain class. */
+#omnisearch-settings #omnisearch-settings-order-list {
+  display: flex; flex-direction: column; gap: 2px; width: var(--omnisearch-settings-value-width); max-width: 100%; box-sizing: border-box;
+  padding: 4px; border: 1px solid var(--omni-border); border-radius: 8px;
+}
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-item {
+  display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 10px; border-radius: 6px;
+}
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-item:hover { background: var(--omni-hover); }
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-num { width: 1em; color: var(--omni-muted); font-variant-numeric: tabular-nums; }
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-name { font-weight: 600; }
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-hidden .omnisearch-settings-order-name { color: var(--omni-muted); font-weight: normal; }
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-moves { display: inline-flex; gap: 2px; margin-left: auto; }
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn,
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn:hover,
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn:disabled {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 5px; background: none; box-shadow: none;
+  font: inherit; font-size: 11px; letter-spacing: normal; text-transform: none; color: var(--omni-muted); cursor: pointer;
+}
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn:hover:not(:disabled),
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn:focus-visible { background: var(--omni-hover); color: var(--omni-text); outline: none; }
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn:disabled { opacity: .3; cursor: default; }
+/* The eye sits apart from the two arrows. */
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn.omnisearch-settings-order-eye,
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn.omnisearch-settings-order-eye:hover { margin-right: 8px; font-size: 13px; }
+#omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-hidden .omnisearch-settings-order-num { opacity: .6; }
+
