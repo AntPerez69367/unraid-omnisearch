@@ -7,5 +7,10 @@ function omni_list_order(array $cfg): array {
 }
 
 function omni_list_shown(array $cfg, string $list): bool {
-  return ($cfg[strtoupper($list)] ?? 'yes') !== 'no';
+  return ($cfg[strtoupper($list)] ?? '') !== 'no';
+}
+
+function omni_defaults(): array {
+  global $docroot;
+  return parse_ini_file("$docroot/plugins/omnisearch/default.cfg") ?: [];
 }

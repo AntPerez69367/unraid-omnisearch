@@ -7,15 +7,14 @@ Tag="search"
 require_once "$docroot/plugins/dynamix/include/Wrappers.php";
 require_once "$docroot/plugins/omnisearch/include/lib-settings.php";
 $omniCfg = parse_plugin_cfg('omnisearch');
-$omniHotkey = htmlspecialchars($omniCfg['HOTKEY'] ?? 'ctrl+space', ENT_QUOTES);
-$omniFav    = ($omniCfg['FAVORITES'] ?? 'yes') === 'no' ? 'no' : 'yes';
-$omniRecent = ($omniCfg['RECENT'] ?? 'yes') === 'no' ? 'no' : 'yes';
-$omniOrder  = implode(',', omni_list_order($omniCfg));
+$omniDef = omni_defaults();
+$omniAttr = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+$omniYesNo = fn($cfg, $list) => omni_list_shown($cfg, $list) ? 'yes' : 'no';
 ?>
 
 <form markdown="1" id="omnisearch-settings" name="omnisearch_settings" method="POST" action="/update.php" target="progressFrame">
 <input type="hidden" name="#file" value="omnisearch/omnisearch.cfg">
-<input type="hidden" name="HOTKEY" id="omnisearch-settings-hotkey" value="<?=$omniHotkey?>">
+<input type="hidden" name="HOTKEY" id="omnisearch-settings-hotkey" value="<?=$omniAttr($omniCfg['HOTKEY'])?>" data-default="<?=$omniAttr($omniDef['HOTKEY'])?>">
 
 _(Keyboard shortcut)_:
 : <span class="omnisearch-settings-setting"><span id="omnisearch-settings-recorder" class="omnisearch-settings-recorder" role="button" tabindex="0" data-omnisearch-settings-record title="_(Click to change the shortcut)_"></span></span>
@@ -35,7 +34,7 @@ It shows a warning if a shortcut replaces a different function.</p>
 </blockquote>
 
 _(Display order)_:
-: <span class="omnisearch-settings-setting"><input type="hidden" name="FAVORITES" class="omnisearch-settings-opt" value="<?=$omniFav?>" data-default="yes"><input type="hidden" name="RECENT" class="omnisearch-settings-opt" value="<?=$omniRecent?>" data-default="yes"><input type="hidden" name="ORDER" id="omnisearch-settings-order" value="<?=htmlspecialchars($omniOrder, ENT_QUOTES)?>" data-default="favorites,recent"><span id="omnisearch-settings-order-list" class="omnisearch-settings-order" role="list"></span></span>
+: <span class="omnisearch-settings-setting"><input type="hidden" name="FAVORITES" class="omnisearch-settings-opt" value="<?=$omniYesNo($omniCfg, 'favorites')?>" data-default="<?=$omniYesNo($omniDef, 'favorites')?>"><input type="hidden" name="RECENT" class="omnisearch-settings-opt" value="<?=$omniYesNo($omniCfg, 'recent')?>" data-default="<?=$omniYesNo($omniDef, 'recent')?>"><input type="hidden" name="ORDER" id="omnisearch-settings-order" value="<?=$omniAttr(implode(',', omni_list_order($omniCfg)))?>" data-default="<?=$omniAttr(implode(',', omni_list_order($omniDef)))?>"><span id="omnisearch-settings-order-list" class="omnisearch-settings-order" role="list"></span></span>
 
 <blockquote class="inline_help">
 :omnisearch_settings_order_plug:
@@ -58,7 +57,6 @@ A list that you hide keeps its position.</p>
 <script>
 $(function () {
   const os = window.omnisearch;
-  const DEFAULT = 'ctrl+space';
   const $hidden = $('#omnisearch-settings-hotkey'), $rec = $('#omnisearch-settings-recorder'), $panel = $('#omnisearch-settings-panel'), $apply = $('#omnisearch-settings-apply');
   const saved = $hidden.val();
   // Unraid's _( )_ translation turns quotes into HTML entities (&apos;).
@@ -76,6 +74,12 @@ $(function () {
   const LIST_NAMES = { favorites: plain('_(Favorites)_'), recent: plain('_(Recent)_') };
   const $shownInput = name => $(`input[name=${name.toUpperCase()}]`);
   const isShown = name => $shownInput(name).val() !== 'no';
+  function orderButton(name, dir, icon, label, change) {
+    return $('<button type="button" class="omnisearch-settings-order-btn">')
+      .attr({ title: label, 'aria-label': `${label}: ${LIST_NAMES[name]}`, 'data-dir': dir })
+      .append($('<i class="fa">').addClass(icon))
+      .on('click', () => { change(); drawOrder({ name, dir }); updateApply(); });
+  }
   function drawOrder(focus) {
     const order = $order.val().split(',');
     $olist.empty();
@@ -85,28 +89,12 @@ $(function () {
       $row.append($('<span class="omnisearch-settings-order-name">').text(LIST_NAMES[name] || name));
       const $moves = $('<span class="omnisearch-settings-order-moves">').appendTo($row);
       const shown = isShown(name);
-      const eyeLabel = shown ? plain('_(Hide)_') : plain('_(Show)_');
-      $('<button type="button" class="omnisearch-settings-order-btn omnisearch-settings-order-eye">')
-        .attr({ title: eyeLabel, 'aria-label': `${eyeLabel}: ${LIST_NAMES[name]}`, 'aria-pressed': String(shown), 'data-dir': 'eye' })
-        .append($('<i class="fa">').addClass(shown ? 'fa-eye' : 'fa-eye-slash'))
-        .on('click', () => {
-          $shownInput(name).val(shown ? 'no' : 'yes');
-          drawOrder({ name, dir: 'eye' });
-          updateApply();
-        })
-        .appendTo($moves);
+      orderButton(name, 'eye', shown ? 'fa-eye' : 'fa-eye-slash', shown ? plain('_(Hide)_') : plain('_(Show)_'), () => $shownInput(name).val(shown ? 'no' : 'yes'))
+        .addClass('omnisearch-settings-order-eye').attr('aria-pressed', String(shown)).appendTo($moves);
       [['up', -1, 'fa-chevron-up', plain('_(Move up)_')], ['down', 1, 'fa-chevron-down', plain('_(Move down)_')]].forEach(([dir, step, icon, label]) => {
         const to = i + step;
-        $('<button type="button" class="omnisearch-settings-order-btn">').attr({ title: label, 'aria-label': `${label}: ${LIST_NAMES[name]}`, 'data-dir': dir })
-          .prop('disabled', to < 0 || to >= order.length)
-          .append($('<i class="fa">').addClass(icon))
-          .on('click', () => {
-            [order[i], order[to]] = [order[to], order[i]];
-            $order.val(order.join(','));
-            drawOrder({ name, dir });
-            updateApply();
-          })
-          .appendTo($moves);
+        orderButton(name, dir, icon, label, () => { [order[i], order[to]] = [order[to], order[i]]; $order.val(order.join(',')); })
+          .prop('disabled', to < 0 || to >= order.length).appendTo($moves);
       });
       $row.attr('data-list', name);
       $olist.append($row);
@@ -141,7 +129,7 @@ $(function () {
     'ctrl+p': "_(This shortcut replaces Print in the browser.)_",         'ctrl+s': "_(This shortcut replaces Save in the browser.)_",
   };
 
-  function check(spec) {
+  function validateHotkey(spec) {
     if (BLOCKED.includes(spec)) return ['error', "_(The browser keeps this shortcut. Select a different shortcut.)_"];
     const hk = os.parseHotkey(spec);
     if (!hk.ctrl && !hk.alt && !hk.meta && !/^f([1-9]|1[0-2])$/.test(hk.code))
@@ -150,7 +138,7 @@ $(function () {
     return ['', ''];
   }
 
-  function drawKeys(spec) {
+  function drawHotkey(spec) {
     $rec.empty().removeClass('omnisearch-settings-recording');
     os.formatHotkey(spec).split(' + ').forEach((k, i) => {
       if (i) $rec.append($('<span class="omnisearch-settings-plus">').text('+'));
@@ -158,15 +146,15 @@ $(function () {
     });
   }
 
-  function show(spec) {
-    drawKeys(spec);
-    const [level, text] = check(spec);
+  function showHotkey(spec) {
+    drawHotkey(spec);
+    const [level, text] = validateHotkey(spec);
     showPanel(level, text);
     hotkeyError = level === 'error';
     updateApply();
   }
 
-  function set(spec) { $hidden.val(spec); show(spec); }
+  function setHotkey(spec) { $hidden.val(spec); showHotkey(spec); }
 
   function startRecording() {
     if (recording) return;
@@ -175,7 +163,7 @@ $(function () {
     showPanel('', '');
     $rec.trigger('focus');
   }
-  function stopRecording() { if (recording) { recording = false; show($hidden.val()); } }
+  function stopRecording() { if (recording) { recording = false; showHotkey($hidden.val()); } }
 
   $rec.on('click', startRecording);
   $rec.on('blur', stopRecording);
@@ -190,16 +178,16 @@ $(function () {
     const spec = os.hotkeyFromEvent(e.originalEvent);
     if (!spec) return;
     recording = false;
-    set(spec);
+    setHotkey(spec);
   });
   $('#omnisearch-settings-reset').on('click', () => {
     $opts.each((i, el) => $(el).val($(el).data('default')));
     $order.val($order.data('default'));
     drawOrder();
-    set(DEFAULT);
+    setHotkey($hidden.data('default'));
   });
   drawOrder();
 
-  show(saved);
+  showHotkey(saved);
 });
 </script>

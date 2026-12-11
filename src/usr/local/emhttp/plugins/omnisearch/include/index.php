@@ -1,9 +1,9 @@
 <?php
 $docroot ??= ($_SERVER['DOCUMENT_ROOT'] ?: '/usr/local/emhttp');
 header('Content-Type: application/json');
-// File scope: DockerClient.php defines globals ($dockerManPaths, ...) that its methods rely on.
 require_once __DIR__ . '/lib-favorites.php';
 $omniDocker = is_file('/var/run/dockerd.pid');
+// File scope: DockerClient.php defines globals ($dockerManPaths, ...) that its methods rely on.
 if ($omniDocker) require_once "$docroot/plugins/dynamix.docker.manager/include/DockerClient.php";
 
 function omni_pages(string $docroot): array {
@@ -42,8 +42,6 @@ function omni_pages(string $docroot): array {
 }
 
 function omni_containers(string $docroot): array {
-  global $omniDocker;
-  if (!$omniDocker) return [];
   $client = new DockerClient();
   $info = (new DockerTemplates())->getAllInfo();   // resolves [IP]/[PORT] WebUI placeholders and icons
   $items = [];
@@ -73,10 +71,25 @@ function omni_containers(string $docroot): array {
   return $items;
 }
 
-$sources = ['omni_containers', 'omni_pages'];
-$items = [];
-foreach ($sources as $source) {
+// The browser keeps its cached items of a "failed" type.
+$sources = ['container' => 'omni_containers', 'page' => 'omni_pages'];
+$unavailable = $omniDocker ? [] : ['container'];
+$items = []; $failed = [];
+foreach ($sources as $type => $source) {
+  if (in_array($type, $unavailable, true)) continue;
   try { $items = array_merge($items, $source($docroot)); }
-  catch (Throwable $e) { error_log("omnisearch: $source failed: ".$e->getMessage()); }
+  catch (Throwable $e) { $failed[] = $type; error_log("omnisearch: $source failed: " . $e->getMessage()); }
 }
-echo json_encode(['items' => $items, 'favorites' => omni_fav_load()]);
+try { $favorites = omni_fav_load(); $favError = null; }
+catch (OmniFavError $e) { $favorites = null; $favError = $e->getMessage(); }
+
+$json = json_encode(
+  ['items' => $items, 'favorites' => $favorites, 'favoritesError' => $favError, 'failed' => $failed, 'unavailable' => $unavailable],
+  JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR
+);
+if ($json === false) {
+  error_log('omnisearch: cannot encode the index: ' . json_last_error_msg());
+  http_response_code(500);
+  $json = json_encode(['error' => 'Omnisearch cannot build the search list.']);
+}
+echo $json;

@@ -8,13 +8,14 @@
   // localStorage, not the flash drive: this changes on every use and would wear the flash.
   const RECENT_KEY = 'omnisearch.recent', RECENT_KEEP = 20, RECENT_SHOW = 5;
   const SHOW_FAV = cfg.favorites !== false, SHOW_RECENT = cfg.recent !== false;
-  const LIST_ORDER = Array.isArray(cfg.order) ? cfg.order : ['favorites', 'recent'];
+  const LIST_ORDER = cfg.order;
   const VERB = { start: 'starts', stop: 'stops', restart: 'restarts' };
 
-  let items = [], byId = {}, favorites = [], loading = null;
+  let items = [], byId = {}, favorites = [], unavailable = [], loading = null;
   let isOpenNow = false;   // not $overlay.is(':visible'): that depends on layout
-  let favWrites = 0;   // optimistic favorite changes not yet confirmed by the server
+  let favWrites = 0, favFailed = false;   // optimistic favorite changes not yet confirmed by the server
   let results = [], resultActs = [], selected = 0, actionSel = 0;
+  let statusTransient = false;   // the next search clears the status
   let $overlay, $input, $list, $status;
 
   const MODS = ['ctrl', 'alt', 'shift', 'meta'];
@@ -41,46 +42,56 @@
       minus: '-', equal: '=', bracketleft: '[', bracketright: ']', backslash: '\\' }[key] || key.toUpperCase();
     return MODS.filter(m => hk[m]).map(m => names[m]).concat(pretty).join(' + ');
   }
-  const hotkey = parseHotkey(cfg.hotkey || 'ctrl+space');
+  const hotkey = parseHotkey(cfg.hotkey);
   function isHotkey(e) {
     return (e.code || '').toLowerCase() === hotkey.code &&
       MODS.every(m => e[m + 'Key'] === hotkey[m]);
   }
 
   const CACHE_KEY = 'omnisearch.index.v1';
-  function setIndex(newItems, newFavorites) {
+  function setIndex(newItems, newFavorites, newUnavailable) {
     items = newItems;
     byId = Object.fromEntries(items.map(it => [it.id, it]));
     favorites = newFavorites;
+    unavailable = newUnavailable;
   }
   function readCache() {
     try {
       const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-      if (c && Array.isArray(c.items)) setIndex(c.items, Array.isArray(c.favorites) ? c.favorites : []);
+      if (c && Array.isArray(c.items)) setIndex(c.items, Array.isArray(c.favorites) ? c.favorites : [], Array.isArray(c.unavailable) ? c.unavailable : []);
     } catch (e) {}
   }
   function writeCache() {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items, favorites, savedAt: Date.now() })); }
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items, favorites, unavailable, savedAt: Date.now() })); }
     catch (e) {}
   }
+  const parseJSON = res => { try { return (typeof res === 'string' ? JSON.parse(res) : res) || {}; } catch (e) { return {}; } };
   readCache();
 
-  // Resolves true if the data changed.
-  function loadIndex() {
+  // Resolves true if the data changed. after: the data must be newer than a change just made.
+  function loadIndex(after) {
+    if (loading && after) return loading.then(() => loadIndex());
     if (loading) {
       if (!items.length) setStatus('Wait. Omnisearch loads the search list.', true);
       return loading;
     }
     if (!items.length) setStatus('Wait. Omnisearch loads the search list.', true);
     loading = $.getJSON(cfg.index).then(data => {
-      const before = JSON.stringify([items, favorites]);
+      const before = JSON.stringify([items, favorites, unavailable]);
+      const failed = data.failed || [];
+      const kept = items.filter(it => failed.includes(it.type));
       // The server list can be older than an unconfirmed optimistic change.
-      setIndex((data && data.items) || [], favWrites ? favorites : ((data && data.favorites) || []));
+      const favs = favWrites || !Array.isArray(data.favorites) ? favorites : data.favorites;
+      setIndex((data.items || []).concat(kept), favs, data.unavailable || []);
       writeCache();
-      if (statusTransient) setStatus('');
-      return JSON.stringify([items, favorites]) !== before;
-    }, () => {
-      if (!items.length) setStatus('Omnisearch cannot load the search list. Close Omnisearch and open it again.');
+      if (data.favoritesError) setStatus(data.favoritesError);
+      else if (failed.length) setStatus('Omnisearch cannot update some items. It shows the saved items.');
+      else if (statusTransient) setStatus('');
+      return JSON.stringify([items, favorites, unavailable]) !== before;
+    }, xhr => {
+      console.warn('omnisearch: index request failed', xhr.status, xhr.responseText);
+      setStatus(items.length ? 'Omnisearch cannot update the search list. It shows the saved list.'
+                             : 'Omnisearch cannot load the search list. Close Omnisearch and open it again.');
       return false;
     }).always(() => { loading = null; });
     return loading;
@@ -125,22 +136,29 @@
   function favoriteItems() {
     return favorites.map(id => byId[id] || {
       type: 'missing', id, title: id.slice(id.indexOf(':') + 1), icon: 'fa-question-circle-o',
-      subtitle: 'Not found. It was removed or renamed.', actions: [],
+      subtitle: unavailable.includes(id.slice(0, id.indexOf(':'))) ? 'Docker is not running.' : 'Not found. It was removed or renamed.', actions: [],
     });
   }
   function actionsFor(it) { return it.type === 'missing' ? [] : it.actions; }
 
+  // A local rollback is wrong when other changes are in flight, so a failure resyncs from the server
+  // once all of them have settled.
   function changeFavorite(action, it, extra, newList) {
-    const before = favorites.slice();
     favorites = newList; favWrites++;
     writeCache(); rerender();
+    const fail = error => { favFailed = true; setStatus(error || 'Omnisearch cannot save the favorites.'); };
     return $.post(FAVORITES_URL, Object.assign({ action, id: it.id }, extra || {})).then(res => {
-      let r = {};
-      try { r = typeof res === 'string' ? JSON.parse(res) : res; } catch (e) {}
-      if (r.error || !r.favorites) { favorites = before; setStatus(r.error || 'Omnisearch cannot save the favorites.'); }
-      else if (favWrites === 1) favorites = r.favorites;     // earlier responses predate later optimistic changes
-    }, () => { favorites = before; setStatus('Omnisearch cannot save the favorites.'); })
-      .always(() => { favWrites--; writeCache(); rerender(); });
+      const r = parseJSON(res);
+      if (!Array.isArray(r.favorites)) fail(r.error);
+      else if (favWrites === 1 && !favFailed) favorites = r.favorites;   // earlier responses predate later changes
+    }, xhr => fail(parseJSON(xhr.responseText).error))
+      .then(settleFavorites);
+  }
+  function settleFavorites() {
+    if (--favWrites > 0 || !favFailed) { writeCache(); rerender(); return; }
+    favFailed = false;
+    return $.getJSON(FAVORITES_URL).then(r => { if (Array.isArray(r.favorites)) favorites = r.favorites; })
+      .always(() => { writeCache(); rerender(); });
   }
   function toggleFavorite(it) {
     return isFav(it.id) ? changeFavorite('remove', it, null, favorites.filter(id => id !== it.id))
@@ -170,11 +188,10 @@
     setStatus(`${it.title}: Omnisearch ${VERB[action]} the container. Wait.`, true);
     return $.post(DOCKER_EVENTS, { action, container: it.cid }).then(res => {
       // Events.php answers {success: true}, or an error message in either success or error.
-      let r = {};
-      try { r = typeof res === 'string' ? JSON.parse(res) : res; } catch (e) {}
+      const r = parseJSON(res);
       setStatus(r.success === true ? `${it.title}: The ${action} is complete.`
         : `${it.title}: ${r.error || r.success || 'Unraid sent an unknown response.'}`);
-      return loadIndex().then(() => rerender());
+      return loadIndex(true).then(() => rerender());
     }, () => setStatus(`${it.title}: The ${action} failed.`));
   }
   function run(it, actionId) {
@@ -200,12 +217,7 @@
     $status = $('<div class="omni-status">').appendTo($box);
     const $footer = $('<div class="omni-hint">').appendTo($box);
     const $keys = $('<span class="omni-keys">').appendTo($footer);
-    const hints = [[['↑', '↓'], 'Select'], [['←', '→'], 'Action'], [['Enter'], 'Run']];
-    hints.forEach(([keys, label]) => {
-      const $h = $('<span class="omni-key-hint">').appendTo($keys);
-      keys.forEach(k => $h.append($('<kbd class="omni-kbd omni-kbd-small">').text(k)));
-      $h.append(document.createTextNode(label));
-    });
+    [[['↑', '↓'], 'Select'], [['←', '→'], 'Action'], [['Enter'], 'Run']].forEach(([keys, label]) => $keys.append(keyHint(keys, label)));
     $('<a class="omni-settings" title="Omnisearch settings" aria-label="Omnisearch settings">')
       .attr('href', SETTINGS_URL).append('<i class="fa fa-cog"></i>')
       .on('mousedown', e => e.preventDefault())               // keep focus in the search box
@@ -236,59 +248,59 @@
     if (i >= 0 && i !== selected) { selected = i; actionSel = act; render($input.val()); }
   }
 
+  function emptyGroups() {
+    const fav = SHOW_FAV ? favoriteItems() : [], rec = SHOW_RECENT ? recentItems() : [];
+    const byList = {
+      favorites: fav.length && { head: heading('Favorites', fav.length > 1 ? keyHint(['Alt', '↑', '↓'], 'Move') : null), items: fav },
+      recent: rec.length && { head: heading('Recent', $('<a class="omni-clear" href="#">').text('Clear')
+        .on('mousedown', e => { e.preventDefault(); saveRecent([]); render($input.val()); })), items: rec },
+    };
+    return LIST_ORDER.map(name => byList[name]).filter(Boolean);
+  }
+
+  function row(it, i) {
+    const acts = resultActs[i], fav = isFav(it.id);
+    const $li = $('<li class="omni-item" role="option">').toggleClass('omni-selected', i === selected)
+      .toggleClass('omni-missing', it.type === 'missing');
+    const $icon = $('<span class="omni-icon">');
+    if (it.icon && it.icon.startsWith('fa-')) $icon.append($('<i class="fa">').addClass(it.icon));
+    else if (it.icon) $icon.append($('<img alt="">').attr('src', it.icon));
+    const $text = $('<span class="omni-text">')
+      .append($('<span class="omni-title">').text(it.title))
+      .append($('<span class="omni-sub">').text(it.subtitle || ''));
+    $li.append($icon, $text);
+    if (it.state) $li.append($('<span class="omni-state">').addClass('omni-state-' + it.state).text(it.state));
+    if (SHOW_FAV) $('<button type="button" class="omni-star">').toggleClass('omni-star-on', fav)
+      .attr({ title: fav ? 'Remove from Favorites' : 'Add to Favorites', 'aria-label': fav ? 'Remove from Favorites' : 'Add to Favorites' })
+      .append($('<i class="fa">').addClass(fav ? 'fa-star' : 'fa-star-o'))
+      .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); toggleFavorite(it); })
+      .appendTo($li);
+    if (i === selected && acts.length > 1) {
+      const $acts = $('<span class="omni-actions">');
+      acts.forEach((a, ai) => $acts.append(
+        $('<button type="button" class="omni-action">').text(a.label).toggleClass('omni-active', ai === actionSel)
+          .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); run(it, a.id); })));
+      $text.append($acts);
+    }
+    return $li.on('mousedown', e => { e.preventDefault(); if (acts.length) run(it, acts[0].id); });
+  }
+
   function render(query) {
     const empty = !query.trim();
-    let groups;
-    if (empty) {
-      const fav = SHOW_FAV ? favoriteItems() : [], rec = SHOW_RECENT ? recentItems() : [];
-      const favGroup = fav.length && { head: heading('Favorites', fav.length > 1 ? keyHint(['Alt', '↑', '↓'], 'Move') : null), items: fav };
-      const recGroup = rec.length && { head: heading('Recent', $('<a class="omni-clear" href="#">').text('Clear')
-        .on('mousedown', e => { e.preventDefault(); saveRecent([]); render($input.val()); })), items: rec };
-      const byList = { favorites: favGroup, recent: recGroup };
-      groups = LIST_ORDER.map(name => byList[name]).filter(Boolean);
-    } else {
-      groups = [{ head: null, items: search(query) }];
-    }
+    const groups = empty ? emptyGroups() : [{ head: null, items: search(query) }];
     results = [].concat(...groups.map(g => g.items));
     resultActs = results.map(actionsFor);
     if (selected >= results.length) selected = Math.max(0, results.length - 1);
     if (actionSel >= (resultActs[selected] || []).length) actionSel = 0;
-    const headAt = new Map();
-    let n = 0;
-    groups.forEach(g => { if (g.head && g.items.length) headAt.set(n, g.head); n += g.items.length; });
 
     $list.empty();
-    results.forEach((it, i) => {
-      if (headAt.has(i)) $list.append(headAt.get(i));
-      const acts = resultActs[i];
-      const $li = $('<li class="omni-item" role="option">').toggleClass('selected', i === selected)
-        .toggleClass('omni-missing', it.type === 'missing');
-      const $icon = $('<span class="omni-icon">');
-      if (it.icon && it.icon.startsWith('fa-')) $icon.append($('<i class="fa">').addClass(it.icon));
-      else if (it.icon) $icon.append($('<img alt="">').attr('src', it.icon));
-      const $text = $('<span class="omni-text">')
-        .append($('<span class="omni-title">').text(it.title))
-        .append($('<span class="omni-sub">').text(it.subtitle || ''));
-      $li.append($icon, $text);
-      if (it.state) $li.append($('<span class="omni-state">').addClass(it.state).text(it.state));
-      const fav = isFav(it.id);
-      if (SHOW_FAV) $('<button type="button" class="omni-star">').toggleClass('omni-star-on', fav)
-        .attr({ title: fav ? 'Remove from Favorites' : 'Add to Favorites', 'aria-label': fav ? 'Remove from Favorites' : 'Add to Favorites' })
-        .append($('<i class="fa">').addClass(fav ? 'fa-star' : 'fa-star-o'))
-        .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); toggleFavorite(it); })
-        .appendTo($li);
-      if (i === selected && acts.length > 1) {
-        const $acts = $('<span class="omni-actions">');
-        acts.forEach((a, ai) => $acts.append(
-          $('<button type="button" class="omni-action">').text(a.label).toggleClass('active', ai === actionSel)
-            .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); run(it, a.id); })));
-        $text.append($acts);
-      }
-      $li.on('mousedown', e => { e.preventDefault(); if (acts.length) run(it, acts[0].id); });
-      $list.append($li);
+    let n = 0;
+    groups.forEach(g => {
+      if (g.head && g.items.length) $list.append(g.head);
+      g.items.forEach(it => $list.append(row(it, n++)));
     });
     if (!empty && !results.length && !loading) setStatus('No results.', true);
-    else if (empty && !results.length && !loading)
+    else if (empty && !results.length && !loading && (statusTransient || !$status.text()))
       setStatus(SHOW_FAV ? 'Type to search. To add a favorite, click the star on a result.' : 'Type to search.', true);
     else if (!loading && statusTransient) setStatus('');
   }
@@ -304,7 +316,7 @@
       case 'Escape': e.preventDefault(); close(); return;
       case 'ArrowDown': e.preventDefault(); selected = Math.min(selected + 1, results.length - 1); actionSel = 0; break;
       case 'ArrowUp': e.preventDefault(); selected = Math.max(selected - 1, 0); actionSel = 0; break;
-      case 'ArrowRight': if (!it || $input[0].selectionStart < $input.val().length) return;
+      case 'ArrowRight': if (!acts.length || $input[0].selectionStart < $input.val().length) return;
         e.preventDefault(); actionSel = Math.min(actionSel + 1, acts.length - 1); break;
       case 'ArrowLeft': if (!it || actionSel === 0) return;
         e.preventDefault(); actionSel--; break;
@@ -314,7 +326,6 @@
     render($input.val());
   }
 
-  let statusTransient = false;
   function setStatus(text, transient) { statusTransient = !!transient; if ($status) $status.text(text); }
 
   function open() {

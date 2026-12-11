@@ -11,7 +11,7 @@ $omniVer   = max(@filemtime("$docroot$omniDir/javascript/omnisearch.js"), @filem
 <link rel="stylesheet" href="<?=$omniDir?>/styles/omnisearch.css?v=<?=$omniVer?>">
 <script>
 window.omnisearchConfig = {
-  hotkey: <?=json_encode($omniCfg['HOTKEY'] ?? 'ctrl+space', JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>,
+  hotkey: <?=json_encode($omniCfg['HOTKEY'], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>,
   favorites: <?=json_encode(omni_list_shown($omniCfg, 'favorites'))?>,
   recent:    <?=json_encode(omni_list_shown($omniCfg, 'recent'))?>,
   order:     <?=json_encode(omni_list_order($omniCfg))?>,

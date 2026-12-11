@@ -58,7 +58,7 @@
   border-radius: 8px; border-left: 3px solid transparent; cursor: pointer;
 }
 #omnisearch .omni-item:hover { background: var(--omni-hover); }
-#omnisearch .omni-item.selected { background: var(--omni-hover); border-left-color: var(--omni-strong); }
+#omnisearch .omni-item.omni-selected { background: var(--omni-hover); border-left-color: var(--omni-strong); }
 #omnisearch .omni-icon { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; }
 #omnisearch .omni-icon img { max-width: 28px; max-height: 28px; border-radius: 4px; }
 #omnisearch .omni-icon .fa { font-size: 18px; color: var(--omni-muted); }
@@ -67,14 +67,14 @@
 #omnisearch .omni-sub { font-size: 0.85em; color: var(--omni-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #omnisearch .omni-state { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8em; color: var(--omni-muted); text-transform: capitalize; }
 #omnisearch .omni-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-#omnisearch .omni-state.running::before { background: var(--omni-running); }
-#omnisearch .omni-state.stopped::before { background: var(--omni-stopped); }
+#omnisearch .omni-state.omni-state-running::before { background: var(--omni-running); }
+#omnisearch .omni-state.omni-state-stopped::before { background: var(--omni-stopped); }
 #omnisearch .omni-star {
   flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px;
   margin: 0; padding: 0; min-width: 0; border: 0; border-radius: 6px; background: none; box-shadow: none;
   color: var(--omni-muted); cursor: pointer; visibility: hidden;
 }
-#omnisearch .omni-item:hover .omni-star, #omnisearch .omni-item.selected .omni-star, #omnisearch .omni-star.omni-star-on { visibility: visible; }
+#omnisearch .omni-item:hover .omni-star, #omnisearch .omni-item.omni-selected .omni-star, #omnisearch .omni-star.omni-star-on { visibility: visible; }
 #omnisearch .omni-star:hover { background: var(--omni-hover); color: var(--omni-text); }
 #omnisearch .omni-star.omni-star-on { color: var(--omni-text); }
 #omnisearch .omni-star .fa { font-size: 16px; }
@@ -87,7 +87,7 @@
   text-transform: none; letter-spacing: normal; box-shadow: none;
 }
 #omnisearch .omni-action:hover { border-color: var(--omni-strong); }
-#omnisearch .omni-action.active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
+#omnisearch .omni-action.omni-active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
 #omnisearch .omni-status { padding: 0 18px; font-size: 0.9em; color: var(--omni-muted); }
 #omnisearch .omni-status:not(:empty) { padding: 8px 18px; }
 #omnisearch .omni-hint {

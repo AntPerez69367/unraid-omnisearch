@@ -89,24 +89,29 @@ cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /mnt/user/projects/unraid-omnisea
 
 ### Tests
 
-`tests/cache.test.js` runs the real `omnisearch.js` with Unraid's jQuery in jsdom, against a fake server:
-instant open from the browser cache, first-load prefill, background refresh, optimistic favorites and rollback, selection kept by id.
+Both suites run on any machine with Node 18+ and PHP 8:
+
+- `tests/overlay.test.js` runs the real `omnisearch.js` in jsdom against a fake server: cache and refresh,
+  prefill, optimistic favorites and resync, search ranking, hotkeys, container actions, Recent.
+- `tests/favorites.test.php` covers favorites storage (ids, seeding, damaged file, parallel updates) and the list settings.
 
 ```bash
-cd tests && npm install && npm test      # on the Unraid server (uses its dynamix.js)
+cd tests && npm ci && npm test
+npm run test:unraid-jquery     # on the Unraid server: the overlay suite with Unraid's own jQuery build
 ```
 
 ### Browser cache
 
 The search list and favorites are kept in localStorage (`omnisearch.index.v1`). Omnisearch draws from it at once
 when it opens, then gets the current data from the server and redraws only if something changed.
-Star changes show at once and roll back if the save fails.
+Star changes show at once. If a save fails, Omnisearch takes the list from the server when no other change is in progress.
+If a source fails, the browser keeps its cached items of that type.
 In a browser without a cache, Omnisearch fills the cache once after the first page load, when the page is idle.
 With a cache, nothing is fetched until Omnisearch opens. Change the cache key if the item format changes.
 
 ### Adding a search source
 
-Write a function in `include/index.php` that returns items, and add its name to `$sources`.
+Write a function in `include/index.php` that returns items, and add it to `$sources` under its item type.
 Each item:
 
 ```php
@@ -116,7 +121,7 @@ Each item:
 ```
 
 `open` navigates to `url`. New action ids need a `case` in `run()` in `omnisearch.js`.
-If a source can fail, let it throw: the index logs it and still returns the other sources.
+If a source can fail, let it throw: the index logs it, returns the other sources, and lists the type in `failed`.
 
 ### Notes on the webGui
 
@@ -124,7 +129,8 @@ If a source can fail, let it throw: the index logs it and still returns the othe
   Unraid 7 theme variables (white, black, azure and gray all define them). Use no literal colours elsewhere.
 - Names: every class and id is prefixed (`omni-`, `omnisearch-settings-`): Unraid's base styles use plain
   names (`span.warn`, `.error`) that would otherwise apply to ours.
-
+- Defaults live only in `default.cfg`: `parse_plugin_cfg()` merges it under the saved settings.
+- Favorites requests can run in parallel PHP workers, so `omni_fav_update()` holds a lock (in `/var/run`, not the flash drive).
 - POSTs from the page get `csrf_token` added automatically (`$.ajaxPrefilter` in the webGui).
 - Container start/stop/restart reuse Unraid's own `dynamix.docker.manager/include/Events.php`,
   which expects the container **ID**.

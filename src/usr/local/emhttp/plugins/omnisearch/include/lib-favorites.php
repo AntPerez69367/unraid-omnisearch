@@ -1,27 +1,76 @@
 <?php
-const OMNI_FAV_FILE = '/boot/config/plugins/omnisearch/favorites.json';
-const OMNI_FAV_MAX  = 50;
+// Tests define these before including this file.
+defined('OMNI_FAV_FILE') || define('OMNI_FAV_FILE', '/boot/config/plugins/omnisearch/favorites.json');
+defined('OMNI_FAV_SEED') || define('OMNI_FAV_SEED', '/boot/config/favorites.cfg');
+defined('OMNI_FAV_LOCK') || define('OMNI_FAV_LOCK', '/var/run/omnisearch-favorites.lock');   // RAM, not flash
+const OMNI_FAV_MAX = 50;
+
+class OmniFavError extends RuntimeException {}
 
 function omni_fav_valid(string $id): bool {
-  return (bool)preg_match('/^(container|page):[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$/', $id);
+  return (bool)preg_match('/^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$/', $id);
 }
 
+// Throws if the file exists but cannot be read, so that a save never replaces it.
 function omni_fav_load(): array {
-  if (is_file(OMNI_FAV_FILE)) {
-    $list = json_decode((string)file_get_contents(OMNI_FAV_FILE), true);
-    return is_array($list) ? array_values(array_filter($list, fn($id) => is_string($id) && omni_fav_valid($id))) : [];
+  if (!is_file(OMNI_FAV_FILE)) return omni_fav_seed();
+  $text = @file_get_contents(OMNI_FAV_FILE);
+  $list = $text === false ? null : json_decode($text, true);
+  if (!is_array($list)) {
+    error_log('omnisearch: cannot read ' . OMNI_FAV_FILE . ($text === false ? '' : ': ' . json_last_error_msg()));
+    throw new OmniFavError('Omnisearch cannot read the favorites file ' . OMNI_FAV_FILE . '. Repair or delete it.');
   }
-  // Seed from Unraid's own Favorites tab.
+  return array_values(array_filter($list, fn($id) => is_string($id) && omni_fav_valid($id)));
+}
+
+function omni_fav_seed(): array {
   $seed = [];
-  foreach (@file('/boot/config/favorites.cfg', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $path) {
+  foreach (@file(OMNI_FAV_SEED, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $path) {
     $id = 'page:' . basename(trim($path), '.page');
-    if (omni_fav_valid($id) && !in_array($id, $seed)) $seed[] = $id;
+    if (omni_fav_valid($id) && !in_array($id, $seed, true)) $seed[] = $id;
   }
   return $seed;
 }
 
-function omni_fav_save(array $list): bool {
+function omni_fav_apply(array $list, string $action, string $id, string $dir = ''): array {
+  if (!omni_fav_valid($id)) throw new InvalidArgumentException('The item is not valid.');
+  $pos = array_search($id, $list, true);
+  switch ($action) {
+    case 'add':
+      if ($pos !== false) return $list;
+      if (count($list) >= OMNI_FAV_MAX) throw new InvalidArgumentException('You can have a maximum of ' . OMNI_FAV_MAX . ' favorites.');
+      $list[] = $id;
+      return $list;
+    case 'remove':
+      if ($pos !== false) array_splice($list, $pos, 1);
+      return $list;
+    case 'move':
+      $to = $pos === false ? -1 : $pos + ($dir === 'up' ? -1 : 1);
+      if ($to >= 0 && $to < count($list)) [$list[$pos], $list[$to]] = [$list[$to], $list[$pos]];
+      return $list;
+  }
+  throw new InvalidArgumentException('The action is not valid.');
+}
+
+// Requests run in parallel PHP workers.
+function omni_fav_update(string $action, string $id, string $dir = ''): array {
+  $lock = @fopen(OMNI_FAV_LOCK, 'c');
+  if (!$lock || !flock($lock, LOCK_EX)) throw new OmniFavError('Omnisearch cannot lock the favorites file.');
+  try {
+    $list = omni_fav_apply(omni_fav_load(), $action, $id, $dir);
+    omni_fav_save($list);
+    return $list;
+  } finally {
+    flock($lock, LOCK_UN);
+    fclose($lock);
+  }
+}
+
+function omni_fav_save(array $list): void {
   @mkdir(dirname(OMNI_FAV_FILE), 0755, true);
   $tmp = OMNI_FAV_FILE . '.tmp';
-  return file_put_contents($tmp, json_encode(array_values($list), JSON_PRETTY_PRINT)) !== false && rename($tmp, OMNI_FAV_FILE);
+  if (file_put_contents($tmp, json_encode(array_values($list), JSON_PRETTY_PRINT)) === false || !rename($tmp, OMNI_FAV_FILE)) {
+    @unlink($tmp);
+    throw new OmniFavError('Omnisearch cannot save the favorites.');
+  }
 }
