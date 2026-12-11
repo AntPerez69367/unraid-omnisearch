@@ -26,8 +26,45 @@ function omni_page_tree(array $menuOf): array {
 
 function omni_page_url(array $tree, string $name, string $default): string { return $tree[$name]['url'] ?? $default; }
 
+// Tabs have no Icon= header; these match their webGui menu.
+const OMNI_TAB_ICONS = ['Dashboard' => 'fa-tachometer', 'Main' => 'fa-hdd-o', 'Shares' => 'fa-folder-o', 'Users' => 'fa-user',
+  'Settings' => 'fa-cog', 'Plugins' => 'fa-puzzle-piece', 'Docker' => 'fa-cubes', 'VMs' => 'fa-desktop', 'Apps' => 'fa-th',
+  'Tools' => 'fa-wrench', 'Stats' => 'fa-bar-chart', 'About' => 'fa-info-circle', 'Favorites' => 'fa-star'];
+
+// As process_icon() in Unraid's MainContent.php. $dir: the page's folder under $docroot.
+function omni_page_icon(string $icon, string $dir, string $docroot): ?string {
+  $icon = trim($icon);
+  if (str_ends_with($icon, '.png')) {
+    foreach (["$dir/images/$icon", "$dir/$icon"] as $file) if (is_file("$docroot/$file")) return "/$file";
+    return null;
+  }
+  if (str_starts_with($icon, 'icon-')) return $icon;
+  if ($icon === '' || $icon[0] === '<') return null;
+  return str_starts_with($icon, 'fa-') ? $icon : "fa-$icon";
+}
+
+function omni_size(float $kb): string {
+  $n = $kb * 1024; $units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  for ($u = 0; $n >= 1000 && $u < count($units) - 1; $u++) $n /= 1000;
+  return ($n >= 100 || $u === 0 ? (string)round($n) : number_format($n, $n >= 10 ? 1 : 2)) . " {$units[$u]}";
+}
+
 // $site: name => Unraid page header. $enabled: Unraid's Cond check.
-function omni_pages(array $site, array $tree, callable $enabled): array {
+// A page without an icon takes the icon of the nearest page above it that has one, else its tab's.
+function omni_pages(array $site, array $tree, callable $enabled, string $docroot = ''): array {
+  $own = [];
+  foreach ($site as $name => $p) {
+    $dir = ltrim(substr((string)($p['root'] ?? ''), strlen($docroot)), '/');
+    $own[$name] = omni_page_icon((string)($p['Icon'] ?? ''), $dir, $docroot);
+  }
+  $iconOf = function ($name) use ($own, $tree) {
+    for ($i = 0, $cur = $name; $i < 8 && isset($tree[$cur]); $i++) {
+      if ($own[$cur] ?? null) return $own[$cur];
+      if ($cur === $tree[$cur]['root']) break;
+      $cur = $tree[$cur]['parent'];
+    }
+    return OMNI_TAB_ICONS[$tree[$name]['root'] ?? ''] ?? 'fa-file-o';
+  };
   $titleOf = [];
   foreach ($site as $name => $p) {
     $title = $p['Title'] ?? '';
@@ -43,7 +80,7 @@ function omni_pages(array $site, array $tree, callable $enabled): array {
     $local = omni_tr($title);
     $items[] = [
       'type' => 'page', 'id' => "page:$name", 'title' => $local,
-      'subtitle' => $isTab ? omni_t('tab') : omni_tr($parent), 'icon' => 'fa-file-o',
+      'subtitle' => $isTab ? omni_t('tab') : omni_tr($parent), 'icon' => $iconOf($name),
       'url' => $node['url'], 'actions' => [omni_action('open', 'open')],
     ] + ($local !== $title ? ['en' => $title] : []);
   }
@@ -120,7 +157,10 @@ function omni_shares(array $shares, string $sharesUrl): array {
     $name = (string)($s['name'] ?? $name);
     $items[] = [
       'type' => 'share', 'id' => "share:$name", 'title' => $name,
-      'subtitle' => ($s['comment'] ?? '') !== '' ? $s['comment'] : omni_t('share'), 'icon' => 'fa-folder-o',
+      'subtitle' => implode(' · ', array_filter([($s['comment'] ?? '') !== '' ? $s['comment'] : omni_t('share'),
+        // shares.ini has no size of the share itself; the Shares tab also shows only the free space.
+        isset($s['free']) ? omni_t('free', omni_size((float)$s['free'])) : ''])),
+      'icon' => 'fa-folder-o',
       'url' => "$sharesUrl/Share?name=" . omni_query($name),
       'actions' => [omni_action('open', 'open'), omni_action('browse', 'browse', ['url' => "$sharesUrl/Browse?dir=" . omni_query("/mnt/user/$name")])],
     ];
@@ -146,6 +186,9 @@ function omni_disks(array $disks, array $pools, string $mainUrl): array {
     if (!$shown) continue;
     $kind = omni_t(match ($type) { 'Parity' => 'parityDisk', 'Data' => 'dataDisk', 'Cache' => 'pool', default => 'bootDevice' });
     $id = $type === 'Cache' ? '' : (string)($d['id'] ?? '');
+    $space = isset($d['fsSize'], $d['fsFree']) && ($d['fsStatus'] ?? '') === 'Mounted' && (float)$d['fsSize'] > 0
+      ? omni_t('freeOf', omni_size((float)$d['fsFree']), omni_size((float)$d['fsSize']))
+      : ((float)($d['size'] ?? 0) > 0 ? omni_size((float)$d['size']) : '');
     $url = "$mainUrl/" . ($boot ? 'Boot' : 'Device') . '?name=' . omni_query($name);
     $actions = [omni_action('open', 'open')];
     $mount = (string)($d['fsMountpoint'] ?? '');
@@ -153,7 +196,7 @@ function omni_disks(array $disks, array $pools, string $mainUrl): array {
       $actions[] = omni_action('browse', 'browse', ['url' => "$mainUrl/Browse?dir=" . omni_query($mount)]);
     $items[] = [
       'type' => 'disk', 'id' => "disk:$name", 'title' => omni_tr(ucfirst(preg_replace('/(\d+)$/', ' $1', $name))),
-      'subtitle' => $id !== '' ? "$kind · $id" : $kind, 'icon' => $boot ? 'fa-usb' : 'fa-hdd-o',
+      'subtitle' => implode(' · ', array_filter([$kind, $space, $id])), 'icon' => $boot ? 'fa-usb' : 'fa-hdd-o',
       'url' => $url, 'actions' => $actions,
     ];
   }

@@ -27,6 +27,14 @@ eq(array_column($pages, 'id'), ['page:Settings', 'page:Docker', 'page:SMB', 'pag
 eq(array_column($pages, 'subtitle'), ['Tab', 'Tab', 'Settings', 'SMB'], 'subtitles');
 eq(omni_page_url($tree, 'SMB', '/x') . ' ' . omni_page_url($tree, 'Users', '/Users'), '/Settings/SMB /Users', 'page url, with a default');
 $all = array_merge($all, $pages);
+@mkdir("$dir/plugins/x/images", 0777, true); touch("$dir/plugins/x/images/x.png");
+$iconSite = ['Settings' => [], 'SMB' => ['Title' => 'SMB', 'Icon' => 'icon-windows'], 'SMBExtras' => ['Title' => 'SMB Extras'],
+  'Docker' => ['Icon' => 'x.png', 'root' => "$dir/plugins/x"], 'Hidden' => ['Title' => 'Plain', 'Icon' => 'cog']];
+$icons = array_column(omni_pages($iconSite, $tree, fn() => true, $dir), 'icon', 'id');
+eq($icons, ['page:Settings' => 'fa-cog', 'page:SMB' => 'icon-windows', 'page:SMBExtras' => 'icon-windows', 'page:Docker' => '/plugins/x/images/x.png', 'page:Hidden' => 'fa-cog'],
+  "icons: the tab's, the page's own, the parent's, a plugin image, a bare Font Awesome name");
+eq(omni_page_icon('missing.png', 'plugins/x', $dir) . '|' . omni_page_icon('<img>', '', $dir), '|', 'a missing image or markup gives no icon');
+eq([omni_size(7667187712), omni_size(544231952), omni_size(12469464), omni_size(0.5)], ['7.85 TB', '557 GB', '12.8 GB', '512 B'], 'sizes, decimal as in the webGui');
 
 echo "# containers\n";
 $cts = omni_containers(
@@ -57,16 +65,17 @@ eq($vms[1]['subtitle'], 'Virtual machine', 'subtitle without a description');
 $all = array_merge($all, $vms);
 
 echo "# shares\n";
-$shares = omni_shares(['Media' => ['name' => 'Media', 'comment' => 'Films'], 'My Files' => ['name' => 'My Files', 'comment' => '']], '/Shares');
+$shares = omni_shares(['Media' => ['name' => 'Media', 'comment' => 'Films', 'free' => '5199377664'], 'My Files' => ['name' => 'My Files', 'comment' => '']], '/Shares');
+eq($shares[0]['subtitle'], 'Films · 5.32 TB free', 'share subtitle with free space');
 eq([$shares[0]['url'], $act($shares[0], 'browse')['url']], ['/Shares/Share?name=Media', '/Shares/Browse?dir=/mnt/user/Media'], 'links');
 eq([$shares[1]['url'], $shares[1]['subtitle']], ['/Shares/Share?name=My%20Files', 'Share'], 'name encoded; subtitle without a comment');
 $all = array_merge($all, $shares);
 
 echo "# disks and pools\n";
 $disks = omni_disks([
-  'parity' => ['name' => 'parity', 'type' => 'Parity', 'status' => 'DISK_OK', 'id' => 'WDC_1'],
+  'parity' => ['name' => 'parity', 'type' => 'Parity', 'status' => 'DISK_OK', 'id' => 'WDC_1', 'size' => '13672382412'],
   'parity2' => ['name' => 'parity2', 'type' => 'Parity', 'status' => 'DISK_NP_DSBL', 'id' => ''],
-  'disk1' => ['name' => 'disk1', 'type' => 'Data', 'status' => 'DISK_OK', 'id' => 'WDC_2', 'fsStatus' => 'Mounted', 'fsMountpoint' => '/mnt/disk1'],
+  'disk1' => ['name' => 'disk1', 'type' => 'Data', 'status' => 'DISK_OK', 'id' => 'WDC_2', 'fsStatus' => 'Mounted', 'fsMountpoint' => '/mnt/disk1', 'fsSize' => '7667187712', 'fsFree' => '544231952', 'size' => '7814026532'],
   'disk2' => ['name' => 'disk2', 'type' => 'Data', 'status' => 'DISK_NP', 'id' => ''],
   'disk3' => ['name' => 'disk3', 'type' => 'Data', 'status' => 'DISK_OK', 'id' => 'WDC_3', 'fsStatus' => 'Unmountable'],
   'cache' => ['name' => 'cache', 'type' => 'Cache', 'status' => 'DISK_OK', 'id' => 'NVME_1', 'fsStatus' => 'Mounted', 'fsMountpoint' => '/mnt/cache'],
@@ -76,7 +85,8 @@ $disks = omni_disks([
 eq(array_column($disks, 'title'), ['Parity', 'Disk 1', 'Disk 3', 'Cache', 'Flash'], 'missing disks and pool members left out');
 eq(array_column($disks, 'url'), ['/Main/Device?name=parity', '/Main/Device?name=disk1', '/Main/Device?name=disk3', '/Main/Device?name=cache', '/Main/Boot?name=flash'], 'links');
 eq(array_map($ids, $disks), [['open'], ['open', 'browse'], ['open'], ['open', 'browse'], ['open', 'browse']], 'browse only when mounted, never parity');
-eq([$disks[1]['subtitle'], $disks[3]['subtitle']], ['Data disk · WDC_2', 'Pool'], 'subtitles');
+eq([$disks[0]['subtitle'], $disks[1]['subtitle'], $disks[2]['subtitle'], $disks[3]['subtitle']],
+   ['Parity disk · 14.0 TB · WDC_1', 'Data disk · 557 GB free of 7.85 TB · WDC_2', 'Data disk · WDC_3', 'Pool'], 'subtitles: free space when mounted, else the raw size');
 $all = array_merge($all, $disks);
 
 echo "# users\n";
@@ -95,6 +105,6 @@ foreach ($all as $it) foreach ($it['actions'] as $a) {
 foreach (array_unique(array_column($all, 'type')) as $type) if (in_array($type, ['container', 'vm'], true)) $needed[] = "{$type}Unavailable";
 eq(array_values(array_diff(array_unique($needed), array_keys($english))), [], 'every status, confirm and unavailable string exists');
 
-array_map('unlink', glob("$dir/*")); rmdir($dir);
+exec('rm -rf ' . escapeshellarg($dir));
 echo "\n$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

@@ -88,7 +88,9 @@
     "dataDisk": "Data disk",
     "pool": "Pool",
     "bootDevice": "Boot device",
-    "user": "User"
+    "user": "User",
+    "freeOf": "%1 free of %2",
+    "free": "%1 free"
   },
   "favoritesFile": {
     "itemInvalid": "The item is not valid.",

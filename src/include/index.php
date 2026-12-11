@@ -85,7 +85,7 @@ $sources = [
   'share' => fn() => omni_shares($shares, $omniUrl('Shares', '/Shares')),
   'disk' => fn() => omni_disks($disks, $pools, $omniUrl('Main', '/Main')),
   'user' => fn() => omni_users($users, $omniUrl('Users', '/Users')),
-  'page' => fn() => omni_pages($site, $omniTree, 'omni_page_enabled'),
+  'page' => fn() => omni_pages($site, $omniTree, 'omni_page_enabled', $docroot),
 ];
 $unavailable = array_merge($omniDocker ? [] : ['container'], $omniLibvirt ? [] : ['vm']);
 $items = []; $failed = [];
