@@ -90,7 +90,7 @@ file_put_contents("$out/languages/de_DE/omnisearch.txt", "No results=Keine Ergeb
 require_once "$src/lib-i18n.php";
 mkdir("$out/languages/fr_FR"); file_put_contents("$out/languages/fr_FR/omnisearch.txt", "x=y\n");
 omni_install_language($docroot, 'fr_FR', $out);
-ok(!file_exists("$docroot/languages/fr_FR"), 'a translation for a language pack that is not installed is not copied');
+ok(!file_exists("$docroot/languages/fr_FR"), 'a translation for a language pack that is not installed is not copied (copy() does not make folders)');
 file_put_contents("$docroot/languages/de_DE/omnisearch.dot", 'old cache');
 omni_install_language($docroot, 'de_DE', $out);
 ok(is_file("$docroot/languages/de_DE/omnisearch.txt") && !is_file("$docroot/languages/de_DE/omnisearch.dot"), 'copied, old cache deleted');

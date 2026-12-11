@@ -63,7 +63,6 @@ function omni_containers(string $docroot): array {
     $running = !empty($ct['Running']);
     $url = $i['url'] ?? '';
     if (!preg_match('#^https?://#i', $url)) $url = '';
-    $actions = [];
     $ids = array_merge($running && $url ? ['webui' => 'openWebui'] : [], ['logs' => 'logs'],
       $running ? ['console' => 'console', 'restart' => 'restart', 'stop' => 'stop'] : ['start' => 'start'], ['docker' => 'showDocker']);
     $actions = [];

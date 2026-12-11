@@ -56,8 +56,9 @@ function omni_fav_apply(array $list, string $action, string $id, string $dir = '
 // Requests run in parallel PHP workers.
 function omni_fav_update(string $action, string $id, string $dir = ''): array {
   $lock = @fopen(OMNI_FAV_LOCK, 'c');
-  if (!$lock || !flock($lock, LOCK_EX)) {
-    error_log('omnisearch: cannot lock ' . OMNI_FAV_LOCK . ': ' . (error_get_last()['message'] ?? 'flock failed'));
+  $why = !$lock ? (error_get_last()['message'] ?? 'fopen failed') : (flock($lock, LOCK_EX) ? '' : 'flock failed');
+  if ($why !== '') {
+    error_log('omnisearch: cannot lock ' . OMNI_FAV_LOCK . ": $why");
     throw new OmniFavError(omni_t('favLockFailed'));
   }
   try {

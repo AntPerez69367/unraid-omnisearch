@@ -15,6 +15,7 @@
   let items = [], byId = {}, favorites = [], unavailable = [], loading = null;
   let isOpenNow = false;   // not $overlay.is(':visible'): that depends on layout
   let favWrites = 0, favFailed = false;   // optimistic favorite changes not yet confirmed by the server
+  let confirmed = [];   // the last favorites list from the server (or the cache, until the server answers)
   let results = [], resultActs = [], selected = 0, actionSel = 0;
   let statusTransient = false;   // the next search clears the status
   let $overlay, $input, $list, $status;
@@ -70,6 +71,7 @@
   const reloadIndex = () => loading ? loading.then(() => loadIndex()) : loadIndex();
   const parseJSON = res => { try { return (typeof res === 'string' ? JSON.parse(res) : res) || {}; } catch (e) { return {}; } };
   readCache();
+  confirmed = favorites;
 
   // Resolves true if the data changed. A request already running is shared.
   function loadIndex() {
@@ -83,6 +85,7 @@
       const failed = data.failed || [];
       const kept = items.filter(it => failed.includes(it.type));
       // The server list can be older than an unconfirmed optimistic change.
+      if (Array.isArray(data.favorites)) confirmed = data.favorites;
       const favs = favWrites || !Array.isArray(data.favorites) ? favorites : data.favorites;
       setIndex((data.items || []).concat(kept), favs, data.unavailable || []);
       writeCache();
@@ -150,20 +153,22 @@
     const fail = error => { favFailed = true; setStatus(error || t('favSaveFailed')); };
     return $.post(FAVORITES_URL, Object.assign({ action, id: it.id }, extra || {})).then(res => {
       const r = parseJSON(res);
-      if (!Array.isArray(r.favorites)) fail(r.error);
-      else if (favWrites === 1 && !favFailed) favorites = r.favorites;   // earlier responses predate later changes
+      if (!Array.isArray(r.favorites)) return fail(r.error);
+      confirmed = r.favorites;
+      if (favWrites === 1 && !favFailed) favorites = r.favorites;   // earlier responses predate later changes
     }, xhr => fail(parseJSON(xhr.responseText).error))
       .then(settleFavorites);
   }
   function settleFavorites() {
     if (--favWrites > 0 || !favFailed) { writeCache(); rerender(); return; }
     favFailed = false;
-    // If the resync fails, the list is not saved: it can hold a change the server refused.
+    // If the resync fails too, go back to the last list the server confirmed: the shown list holds a refused change.
+    const fallBack = why => { console.warn('omnisearch: favorites resync failed', why); favorites = confirmed; };
     return $.getJSON(FAVORITES_URL).then(r => {
-      if (Array.isArray(r.favorites)) { favorites = r.favorites; writeCache(); }
-      else console.warn('omnisearch: favorites resync gave no list', r);
-    }, xhr => console.warn('omnisearch: favorites resync failed', xhr.status))
-      .always(rerender);
+      if (Array.isArray(r.favorites)) favorites = confirmed = r.favorites;
+      else fallBack(r);
+    }, xhr => fallBack(xhr.status))
+      .always(() => { writeCache(); rerender(); });
   }
   function toggleFavorite(it) {
     return isFav(it.id) ? changeFavorite('remove', it, null, favorites.filter(id => id !== it.id))

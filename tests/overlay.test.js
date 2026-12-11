@@ -199,17 +199,18 @@ test('star: with two changes in flight, a failure of the first ends on the serve
   eq(t.cached().favorites, [b], 'final list is the server list');
 });
 
-test('star: a failed resync keeps the shown list and does not save it', async () => {
+test('star: if the save and the resync fail, the last confirmed list is shown and saved', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] } });
   const warn = console.warn; console.warn = () => {};
   t.w.omnisearch.open();
   t.star(0);
+  eq(t.cached().favorites, [], 'the refused change was in the cache meanwhile');
   await t.refuse(t.server.posts[0].d, 500, { error: 'Omnisearch cannot save the favorites.' });
-  const saved = t.cached().favorites;
   await t.refuse(t.server.favGets[0], 502);
   console.warn = warn;
-  eq(t.titles(), [], 'shown list kept');
-  eq(t.cached().favorites, saved, 'cache not written by the failed resync');
+  eq(t.titles(), ['SMB'], 'shown list is the confirmed one');
+  eq(t.cached().favorites, ['page:SMB'], 'and so is the cache');
+  ok(/cannot save/.test(t.status()), 'the save error stays shown');
 });
 
 test('Alt+Down moves a favorite at once and keeps it selected', async () => {
@@ -356,7 +357,12 @@ test('a translated page title is also found by its English name', async () => {
 test('every string key the script uses exists in en_US.json', async () => {
   const src = fs.readFileSync(OMNI, 'utf8');
   // Every whole-key literal in a t(...) call, also in a ternary; not the parts of a built key ('Wait' in action + 'Wait').
-  const calls = [...src.matchAll(/\bt\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)].map(m => m[1]);
+  // The arguments of each t( ... ) call, to its matching parenthesis.
+  const calls = [...src.matchAll(/\bt\(/g)].map(m => {
+    let depth = 1, i = m.index + m[0].length;
+    for (; i < src.length && depth; i++) depth += src[i] === '(' ? 1 : src[i] === ')' ? -1 : 0;
+    return src.slice(m.index + m[0].length, i - 1);
+  });
   const used = calls.flatMap(args => [...args.matchAll(/(?<![+]\s*)'([A-Za-z]+)'(?!\s*\+)/g)].map(m => m[1]))
     .concat(...['start', 'stop', 'restart'].map(a => [a + 'Wait', a + 'Done', a + 'Failed']), 'running', 'stopped');
   eq(used.filter(k => !(k in STRINGS)), [], 'missing keys');

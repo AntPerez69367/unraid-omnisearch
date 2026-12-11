@@ -14,7 +14,7 @@ function omni_strings(): array {
 // Unraid reads translations only from languages/<locale>/, a folder its language packs own: copy ours
 // in only when that pack is installed, and delete Unraid's cache of the old copy (the .dot file).
 function omni_install_language(string $docroot, string $locale, string $plugin = __DIR__ . '/..'): void {
-  if (!preg_match('/^[a-z]{2,3}_[A-Z]{2}$/', $locale) || !is_dir("$docroot/languages/$locale")) return;
+  if (!preg_match('/^[a-z]{2,3}_[A-Z]{2}$/', $locale)) return;
   $src = "$plugin/languages/$locale/omnisearch.txt";
   $dst = "$docroot/languages/$locale/omnisearch.txt";
   if (!is_file($src) || (is_file($dst) && md5_file($src) === md5_file($dst))) return;
