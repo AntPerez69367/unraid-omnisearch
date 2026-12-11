@@ -10,6 +10,8 @@ plugin versions as text. Each release's section becomes its change notes in Unra
 - The Plugins page shows a description of Omnisearch and a link to its support page.
 - The result of an action shows in a bar with an icon: green when it worked, orange for a warning, red
   for an error. A message that the action worked goes away after 5 seconds; warnings and errors stay.
+- Fixed: while a VM ignored Stop (Unraid waits up to 30 seconds), Force stop did nothing and the "Wait"
+  message went away. Force stop now works at once, and the message stays until the result.
 
 ## 2026.12.11
 

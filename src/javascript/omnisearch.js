@@ -201,29 +201,34 @@
     return loadRecent().filter(id => byId[id] && !(SHOW_FAV && isFav(id))).slice(0, RECENT_SHOW).map(id => byId[id]);
   }
 
-  const busy = new Set();   // ids of the items with a command in progress
+  // "<item id> <action id>" of the commands in progress: a repeat is ignored, another action is not
+  // (Force stop while a VM ignores Stop: VMajax.php holds a stop request for up to 30 s).
+  const busy = new Set();
+  const newest = {};   // item id => its newest command; only that one shows its result
+  const busyKey = (it, a) => it.id + ' ' + a.id;
   // Sends a command, shows its result, then refreshes the list. reply: the server's answer => true or an error
   // message. done(ok, answer): right after the answer. after(ok): once the refreshed list is in.
   function command(it, a, { url, data, reply, done, after }) {
-    const msg = a.msg || a.id;
-    busy.add(it.id);
-    setStatus(t(msg + 'Wait', it.title), 'busy');
+    const msg = a.msg || a.id, token = {};
+    const report = (text, kind) => { if (newest[it.id] === token) setStatus(text, kind); };
+    busy.add(busyKey(it, a)); newest[it.id] = token;
+    report(t(msg + 'Wait', it.title), 'busy');
     let ok = false;
     return $.post(url, data).then(res => {
       const r = parseJSON(res), result = reply(r);
       ok = result === true;
-      if (ok) setStatus(t(msg + 'Done', it.title), 'done');
-      else setStatus(t('commandMessage', it.title, result || t('unknownResponse')), 'error');
+      if (ok) report(t(msg + 'Done', it.title), 'done');
+      else report(t('commandMessage', it.title, result || t('unknownResponse')), 'error');
       if (done) done(ok, r);
     }, (xhr, textStatus) => {
       // The command can have run even so: a VM stop holds the request for up to 30 s.
       console.warn('omnisearch: command failed', a.id, xhr.status, textStatus);
-      setStatus(t(msg + 'Failed', it.title), 'error');
+      report(t(msg + 'Failed', it.title), 'error');
       if (done) done(false, {});
     }).then(() => reloadIndex()).then(() => {
-      if (after) after(ok);
+      if (after && newest[it.id] === token) after(ok);
       rerender();
-    }).always(() => busy.delete(it.id));   // also when a step above throws
+    }).always(() => busy.delete(busyKey(it, a)));   // also when a step above throws
   }
   // Events.php answers {success: true}, or an error message in either success or error.
   const dockerEvent = (it, a) => command(it, a, {
@@ -244,7 +249,7 @@
     });
   }
   function run(it, a) {
-    if ((a.docker || a.vm) && busy.has(it.id)) return;
+    if ((a.docker || a.vm) && busy.has(busyKey(it, a))) return;
     addRecent(it);
     if (a.confirm && !confirm(t(a.confirm, it.title))) return;
     if (a.docker) dockerEvent(it, a);
@@ -386,11 +391,11 @@
     render($input.val());
   }
 
-  // hint: a search hint, and busy: an action runs; the next search or refresh clears them.
+  // hint: a search hint; the next search or refresh clears it. busy: an action runs, until its result.
   // done: an action worked; clears after 5 s. warn, error: stay until the next message.
   const STATUS_ICONS = { busy: 'fa-circle-o-notch fa-spin', done: 'fa-check', warn: 'fa-exclamation-triangle', error: 'fa-times-circle' };
   const DONE_SHOWN_MS = 5000;
-  const statusTransient = () => statusKind === 'hint' || statusKind === 'busy';
+  const statusTransient = () => statusKind === 'hint';
   function setStatus(text, kind) {
     clearTimeout(statusTimer);
     statusKind = text ? kind : '';

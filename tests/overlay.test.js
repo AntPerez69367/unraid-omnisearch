@@ -367,6 +367,23 @@ test('VM actions: a stop that worked keeps its message', async () => {
   eq(t.status(), 'Win 11: The VM stopped.', 'message kept');
 });
 
+test('VM actions: Force stop works while a stop that the VM ignores is still waiting', async () => {
+  const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter');   // Stop: Unraid holds the request for up to 30 s
+  eq(t.server.posts[0].data.action, 'domain-stop', 'stop sent');
+  t.type('wi'); t.type('win');
+  ok(/Wait/.test(t.status()), 'the Wait message stays while the list redraws: ' + t.status());
+  t.key('ArrowRight'); t.key('Enter');
+  eq(t.server.posts.length, 1, 'Stop again: ignored while it waits');
+  t.key('ArrowRight'); t.key('Enter');
+  eq(t.server.posts.length === 2 && t.server.posts[1].data.action, 'domain-destroy', 'Force stop sent at once');
+  await t.answer(t.server.posts[1].d, { success: true });
+  eq(t.status(), 'Win 11: The VM is off.', 'force stop result');
+  await t.answer(t.server.posts[0].d, { success: true, state: 'shutoff' });
+  eq(t.status(), 'Win 11: The VM is off.', 'the late stop answer does not replace it');
+});
+
 test('status: a done message has its style and clears after 5 s; an error stays', async () => {
   const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
   const timers = [], real = t.w.setTimeout;
