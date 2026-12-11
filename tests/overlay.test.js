@@ -367,6 +367,31 @@ test('VM actions: a stop that worked keeps its message', async () => {
   eq(t.status(), 'Win 11: The VM stopped.', 'message kept');
 });
 
+test('status: a done message has its style and clears after 5 s; an error stays', async () => {
+  const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  const timers = [], real = t.w.setTimeout;
+  t.w.setTimeout = (fn, ms, ...rest) => ms === 5000 ? timers.push(fn) : real(fn, ms, ...rest);
+  const bar = () => t.w.document.querySelector('#omni-overlay .omni-status');
+  t.w.omnisearch.open();
+  t.type('win'); t.key('Enter');
+  eq([bar().className, !!bar().querySelector('.fa-spin')], ['omni-status omni-status-busy', true], 'busy: spinner');
+  await t.answer(t.server.posts[0].d, { success: true });
+  eq([bar().className, !!bar().querySelector('.fa-check'), t.status()], ['omni-status omni-status-done', true, 'Win 11: The VM started.'], 'done: check mark');
+  eq(bar().getAttribute('role'), 'status', 'screen readers hear it');
+  await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));
+  await t.answer(t.server.index[1], index([], { items: [VM_STOPPED] }));
+  await t.settle();
+  eq(t.status(), 'Win 11: The VM started.', 'the refresh does not clear it');
+  eq(timers.length, 1, 'one 5 s timer');
+  timers.shift()();
+  eq([t.status(), bar().className], ['', 'omni-status'], 'cleared after 5 s');
+  t.key('Enter');
+  await t.answer(t.server.posts[1].d, { success: false, error: 'Requested operation is not valid' });
+  eq([bar().className, !!bar().querySelector('.fa-times-circle')], ['omni-status omni-status-error', true], 'error: its own style');
+  eq(timers.length, 0, 'an error has no timer');
+  t.w.setTimeout = real;
+});
+
 test('VM actions: a failed request says so, closes the console window and refreshes', async () => {
   const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
   const warn = console.warn; let warned; console.warn = (...a) => { warned = a; };

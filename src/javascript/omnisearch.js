@@ -18,7 +18,7 @@
   let favWrites = 0, favFailed = false;   // optimistic favorite changes not yet confirmed by the server
   let confirmed = [];   // the last favorites list from the server (or the cache, until the server answers)
   let results = [], resultActs = [], selected = 0, actionSel = 0;
-  let statusTransient = false;   // the next search clears the status
+  let statusKind = '', statusTimer = null;
   let $overlay, $input, $list, $status;
 
   const MODS = ['ctrl', 'alt', 'shift', 'meta'];
@@ -83,10 +83,10 @@
   // Resolves true if the data changed. A request already running is shared.
   function loadIndex() {
     if (loading) {
-      if (!items.length) setStatus(t('loading'), true);
+      if (!items.length) setStatus(t('loading'), 'hint');
       return loading;
     }
-    if (!items.length) setStatus(t('loading'), true);
+    if (!items.length) setStatus(t('loading'), 'hint');
     loading = $.getJSON(cfg.index).then(data => {
       const before = JSON.stringify([items, favorites, unavailable]);
       const failed = data.failed || [];
@@ -96,13 +96,13 @@
       const favs = favWrites || !Array.isArray(data.favorites) ? favorites : data.favorites;
       setIndex((data.items || []).concat(kept), favs, data.unavailable || []);
       writeCache();
-      if (data.favoritesError) setStatus(data.favoritesError);
-      else if (failed.length) setStatus(t('sourceFailed'));
-      else if (statusTransient) setStatus('');
+      if (data.favoritesError) setStatus(data.favoritesError, 'error');
+      else if (failed.length) setStatus(t('sourceFailed'), 'warn');
+      else if (statusTransient()) setStatus('');
       return JSON.stringify([items, favorites, unavailable]) !== before;
     }, xhr => {
       console.warn('omnisearch: index request failed', xhr.status, xhr.responseText);
-      setStatus(t(items.length ? 'refreshFailed' : 'loadFailed'));
+      setStatus(t(items.length ? 'refreshFailed' : 'loadFailed'), items.length ? 'warn' : 'error');
       return false;
     }).always(() => { loading = null; });
     return loading;
@@ -157,7 +157,7 @@
   function changeFavorite(action, it, extra, newList) {
     favorites = newList; favWrites++;
     writeCache(); rerender();
-    const fail = error => { favFailed = true; setStatus(error || t('favSaveFailed')); };
+    const fail = error => { favFailed = true; setStatus(error || t('favSaveFailed'), 'error'); };
     return $.post(FAVORITES_URL, Object.assign({ action, id: it.id }, extra || {})).then(res => {
       const r = parseJSON(res);
       if (!Array.isArray(r.favorites)) return fail(r.error);
@@ -207,17 +207,18 @@
   function command(it, a, { url, data, reply, done, after }) {
     const msg = a.msg || a.id;
     busy.add(it.id);
-    setStatus(t(msg + 'Wait', it.title), true);
+    setStatus(t(msg + 'Wait', it.title), 'busy');
     let ok = false;
     return $.post(url, data).then(res => {
       const r = parseJSON(res), result = reply(r);
       ok = result === true;
-      setStatus(ok ? t(msg + 'Done', it.title) : t('commandMessage', it.title, result || t('unknownResponse')));
+      if (ok) setStatus(t(msg + 'Done', it.title), 'done');
+      else setStatus(t('commandMessage', it.title, result || t('unknownResponse')), 'error');
       if (done) done(ok, r);
     }, (xhr, textStatus) => {
       // The command can have run even so: a VM stop holds the request for up to 30 s.
       console.warn('omnisearch: command failed', a.id, xhr.status, textStatus);
-      setStatus(t(msg + 'Failed', it.title));
+      setStatus(t(msg + 'Failed', it.title), 'error');
       if (done) done(false, {});
     }).then(() => reloadIndex()).then(() => {
       if (after) after(ok);
@@ -236,10 +237,10 @@
       done: (ok, r) => {
         if (win && ok && safeUrl(r.vmrcurl)) win.location.href = r.vmrcurl;
         else if (win) win.close();
-        if (a.vm === 'domain-start-console' && ok && !win) setStatus(t('popupBlocked', it.title));
+        if (a.vm === 'domain-start-console' && ok && !win) setStatus(t('popupBlocked', it.title), 'warn');
       },
       // VMajax.php reports a stop as done after 30 s even if the guest ignored the shutdown request.
-      after: ok => { if (ok && a.vm === 'domain-stop' && (byId[it.id] || {}).state === 'running') setStatus(t('vmStopIgnored', it.title)); },
+      after: ok => { if (ok && a.vm === 'domain-stop' && (byId[it.id] || {}).state === 'running') setStatus(t('vmStopIgnored', it.title), 'warn'); },
     });
   }
   function run(it, a) {
@@ -264,7 +265,7 @@
     const $box = $('<div class="omni-box">').appendTo($overlay);
     $input = $('<input class="omni-input" type="text" autocomplete="off" spellcheck="false">').attr('placeholder', t('placeholder')).appendTo($box);
     $list = $('<ul class="omni-results" role="listbox">').appendTo($box);
-    $status = $('<div class="omni-status">').appendTo($box);
+    $status = $('<div class="omni-status" role="status" aria-live="polite">').appendTo($box);
     const $footer = $('<div class="omni-hint">').appendTo($box);
     const $keys = $('<span class="omni-keys">').appendTo($footer);
     [[['↑', '↓'], t('hintSelect')], [['←', '→'], t('hintAction')], [['Enter'], t('hintRun')]].forEach(([keys, label]) => $keys.append(keyHint(keys, label)));
@@ -358,10 +359,10 @@
     if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const waiting = loading && !items.length;
     if (waiting) return;
-    const none = !results.length, canReplaceStatus = statusTransient || !$status.text();
-    if (none && !empty) setStatus(t('noResults'), true);
-    else if (none && canReplaceStatus) setStatus(t(SHOW_FAV ? 'typeToSearchFav' : 'typeToSearch'), true);
-    else if (statusTransient) setStatus('');
+    const none = !results.length, canReplaceStatus = statusTransient() || !statusKind;
+    if (none && !empty) setStatus(t('noResults'), 'hint');
+    else if (none && canReplaceStatus) setStatus(t(SHOW_FAV ? 'typeToSearchFav' : 'typeToSearch'), 'hint');
+    else if (statusTransient()) setStatus('');
   }
 
   function onKey(e) {
@@ -385,7 +386,21 @@
     render($input.val());
   }
 
-  function setStatus(text, transient) { statusTransient = !!transient; if ($status) $status.text(text); }
+  // hint: a search hint, and busy: an action runs; the next search or refresh clears them.
+  // done: an action worked; clears after 5 s. warn, error: stay until the next message.
+  const STATUS_ICONS = { busy: 'fa-circle-o-notch fa-spin', done: 'fa-check', warn: 'fa-exclamation-triangle', error: 'fa-times-circle' };
+  const DONE_SHOWN_MS = 5000;
+  const statusTransient = () => statusKind === 'hint' || statusKind === 'busy';
+  function setStatus(text, kind) {
+    clearTimeout(statusTimer);
+    statusKind = text ? kind : '';
+    if (!$status) return;
+    $status.attr('class', 'omni-status' + (text ? ' omni-status-' + kind : '')).empty();
+    if (!text) return;
+    if (STATUS_ICONS[kind]) $status.append($('<i class="fa" aria-hidden="true">').addClass(STATUS_ICONS[kind]));
+    $status.append($('<span>').text(text));
+    if (kind === 'done') statusTimer = setTimeout(() => setStatus(''), DONE_SHOWN_MS);
+  }
 
   function open() {
     if (!$overlay) build();
