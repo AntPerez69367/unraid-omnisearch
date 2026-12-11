@@ -314,7 +314,7 @@ test('container actions: a failed request says so', async () => {
   t.w.omnisearch.open();
   t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
   await t.refuse(t.server.posts[0].d, 500);
-  eq(t.status(), 'plex: The restart failed.', 'message');
+  eq(t.status(), 'plex: The stop failed.', 'message');
 });
 
 test('container actions: an error message in "success" is shown', async () => {
@@ -570,7 +570,15 @@ test('a translated page title is also found by its English name', async () => {
 test('every string key the script uses exists in en_US.json', async () => {
   const src = fs.readFileSync(OMNI, 'utf8');
   // Keys built at run time (states, Unavailable, the server's confirm and msg keys) are checked in sources.test.php.
-  const used = [...src.matchAll(/\bt\('([A-Za-z]+)'/g)].map(m => m[1]).concat('running', 'stopped', 'paused');
+  // Here: every whole-key literal in a t(...) call, also in a ternary; not the parts of a built key ('Wait' in msg + 'Wait').
+  // The arguments of each t( ... ) call, to its matching parenthesis.
+  const calls = [...src.matchAll(/\bt\(/g)].map(m => {
+    let depth = 1, i = m.index + m[0].length;
+    for (; i < src.length && depth; i++) depth += src[i] === '(' ? 1 : src[i] === ')' ? -1 : 0;
+    return src.slice(m.index + m[0].length, i - 1);
+  });
+  const used = calls.flatMap(args => [...args.matchAll(/(?<![+]\s*)'([A-Za-z]+)'(?!\s*\+)/g)].map(m => m[1]))
+    .concat('running', 'stopped', 'paused');
   eq(used.filter(k => !(k in STRINGS)), [], 'missing keys');
 });
 

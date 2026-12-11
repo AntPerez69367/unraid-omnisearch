@@ -74,6 +74,8 @@
   const safeUrl = url => typeof url === 'string' && (/^https?:\/\//i.test(url) || /^\/(?![\/\\])/.test(url)) ? url : null;
   const safeImage = src => typeof src === 'string' && (/^data:image\/(png|gif|jpeg|webp);/i.test(src) || safeUrl(src)) ? src : null;
   const safeIconClass = icon => /^(fa|icon)-[A-Za-z0-9-]+$/.test(icon || '') ? icon : null;
+  // A request that started before a change may predate it: wait for it, then ask again.
+  const reloadIndex = () => loading ? loading.then(() => loadIndex()) : loadIndex();
   const parseJSON = res => { try { return (typeof res === 'string' ? JSON.parse(res) : res) || {}; } catch (e) { return {}; } };
   readCache();
   confirmed = favorites;
