@@ -89,16 +89,17 @@ $lv = new FakeLibvirt([
   'spice on' => ['state' => 'running', 'port' => 5901, 'protocol' => 'spice', 'icon' => 'icon-arch'],
   'auto off' => ['state' => 'shutoff', 'port' => -1, 'desc' => 'Test'],
   'no port off' => ['state' => 'shutoff', 'port' => 0],
+  'autoport off' => ['state' => 'shutoff', 'port' => 0, 'autoport' => true],
   'gpu on' => ['state' => 'running', 'protocol' => 'vga'],
 ]);
 $list = array_column(omni_vm_list($lv, ['CONSOLE' => 'both'], 'tower:8080', $autov), null, 'name');
 eq($list['vnc on']['url'], '/plugins/dynamix.vm.manager/vnc.html?v=1&autoconnect=true&host=tower%3A8080&resize=scale&port=&path=/wsproxy/5700/', 'VNC console link');
 eq($list['spice on']['url'], '/plugins/dynamix.vm.manager/spice.html?v=1&autoconnect=true&host=tower%3A8080&vmname=spice+on&port=/wsproxy/5901/', 'SPICE console link');
-eq([$list['auto off']['webConsole'], $list['auto off']['url'], $list['no port off']['webConsole'], $list['gpu on']['webConsole']], [true, '', false, false],
-   'stopped: a console if the port is set or automatic; none for a passed-through GPU');
+eq([$list['auto off']['webConsole'], $list['auto off']['url'], $list['no port off']['webConsole'], $list['autoport off']['webConsole'], $list['gpu on']['webConsole']],
+   [true, '', false, true, false], 'stopped: a console if the port is set or automatic; none for a passed-through GPU');
 eq([$list['vnc on']['icon'], $list['spice on']['icon'], $list['auto off']['icon'], $list['auto off']['description'], $list['no port off']['description']],
    ['fa-windows', 'icon-arch', 'linux.png', 'Test', ''], 'icons and descriptions');
-eq(array_column(omni_vm_list($lv, ['CONSOLE' => 'remote'], '', $autov), 'webConsole'), [false, false, false, false, false], 'console set to remote: no web console');
+eq(array_column(omni_vm_list($lv, ['CONSOLE' => 'remote'], '', $autov), 'webConsole'), [false, false, false, false, false, false], 'console set to remote: no web console');
 try { omni_vm_list(new FakeLibvirt([], false), [], '', $autov); $threw = false; } catch (RuntimeException $e) { $threw = true; }
 ok($threw, 'libvirt not connected: the source fails');
 eq([$vms[0]['id'], $act($vms[0], 'vmEdit')['url']], ['vm:Win 11 (Gaming)', '/VMs/UpdateVM?uuid=uuid-Win%2011%20%28Gaming%29'], 'id and edit link');
@@ -126,6 +127,7 @@ $disks = omni_disks([
   'parity3' => ['name' => 'parity3', 'type' => 'Parity', 'status' => 'DISK_NP'],
   'odd' => ['name' => 'odd', 'type' => 'New', 'status' => 'DISK_OK'],
 ], ['cache'], '/Main');
+eq(omni_disk_space(['fsSize' => '7667187712', 'size' => '7814026532'], true), '8.00 TB', 'mounted without fsFree: the device size, not "0 B free"');
 $boot = omni_disks(['boot' => ['name' => 'boot', 'type' => 'Boot', 'status' => 'DISK_OK']], [], '/Main', 'Flash');
 eq([$boot[0]['url'], $boot[0]['icon']], ['/Main/Flash?name=boot', 'fa-usb'], 'a Boot device, on a release whose boot page is Flash');
 eq(array_column($disks, 'title'), ['Parity', 'Disk 1', 'Disk 3', 'Cache', 'Flash'], 'missing disks and pool members left out');

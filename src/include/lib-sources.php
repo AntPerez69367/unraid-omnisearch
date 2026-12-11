@@ -241,7 +241,7 @@ function omni_disk_shown(string $name, array $d, array $pools): bool {
 
 // Free space of a mounted file system, else the size of the device (parity), else ''.
 function omni_disk_space(array $d, bool $mounted): string {
-  if ($mounted && (float)($d['fsSize'] ?? 0) > 0) return omni_t('freeOf', omni_size((float)($d['fsFree'] ?? 0)), omni_size((float)$d['fsSize']));
+  if ($mounted && isset($d['fsFree']) && (float)($d['fsSize'] ?? 0) > 0) return omni_t('freeOf', omni_size((float)($d['fsFree'] ?? 0)), omni_size((float)$d['fsSize']));
   return (float)($d['size'] ?? 0) > 0 ? omni_size((float)$d['size']) : '';
 }
 

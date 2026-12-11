@@ -218,10 +218,9 @@
       setStatus(t(msg + 'Failed', it.title));
       if (done) done(false, {});
     }).then(() => reloadIndex()).then(() => {
-      busy.delete(it.id);
       if (after) after(ok);
       rerender();
-    });
+    }).always(() => busy.delete(it.id));   // also when a step above throws
   }
   // Events.php answers {success: true}, or an error message in either success or error.
   const dockerEvent = (it, a) => command(it, a, {

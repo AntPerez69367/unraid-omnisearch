@@ -1,6 +1,6 @@
 <?php
 // On an Unraid server only: checks that the Unraid functions, methods, pages and endpoints Omnisearch uses exist.
-// Run it on the oldest release that omnisearch.plg allows (min=) before you lower or keep that version.
+// Run it on each release before you add it to the tested releases (README).
 $docroot = '/usr/local/emhttp';
 if (!is_file("$docroot/webGui/include/Helpers.php")) { echo "Not an Unraid server: skipped\n"; exit(0); }
 require_once "$docroot/webGui/include/Helpers.php";
@@ -8,7 +8,7 @@ require_once "$docroot/webGui/include/PageBuilder.php";
 require_once "$docroot/plugins/dynamix.vm.manager/include/libvirt.php";
 
 $missing = [];
-foreach (['parse_plugin_cfg', 'pools_filter', '_var', 'autov', 'build_pages', 'page_enabled', 'get_ini_key', 'get_file_key', 'my_explode'] as $fn)
+foreach (['parse_plugin_cfg', 'pools_filter', '_var', 'autov', 'build_pages', 'page_enabled', 'get_ini_key', 'get_file_key'] as $fn)
   if (!function_exists($fn)) $missing[] = "function $fn()";
 foreach (['enabled', 'get_domains', 'get_domain_by_name', 'domain_get_info', 'domain_state_translate', 'domain_get_icon_url',
           'domain_get_uuid', 'domain_get_description', 'domain_get_vmrc_protocol', 'domain_get_vnc_port',

@@ -395,6 +395,20 @@ test('VM actions: a second Enter while the command runs sends nothing', async ()
   ok(t.server.posts.length === 2, 'possible again once the list is refreshed');
 });
 
+test('VM actions: a refresh that throws still frees the item for the next command', async () => {
+  const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  const warn = console.warn; console.warn = () => {};
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  await t.answer(t.server.posts[0].d, { success: true, vmrcurl: '/x' });
+  await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));
+  await t.answer(t.server.index[1], null);
+  await t.settle();
+  console.warn = warn;
+  t.w.omnisearch.open(); t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  ok(t.server.posts.length === 2, 'the next command is sent');
+});
+
 test('VM actions: libvirt error is shown', async () => {
   const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
   t.w.omnisearch.open();

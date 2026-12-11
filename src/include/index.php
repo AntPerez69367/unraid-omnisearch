@@ -5,7 +5,8 @@ require_once __DIR__ . '/lib-favorites.php';
 require_once __DIR__ . '/lib-sources.php';
 
 // The state that webGui/template.php loads. Page Cond= expressions and Menu= keys read these globals.
-// A state file that cannot be read is [] here, and the source that lists it fails (see $omniState).
+// A state file that cannot be read is [] here, and the source that lists it fails (see $omniState). emhttpd keeps
+// these files at all times; with the array stopped shares.ini is empty, which is [] and not a failure.
 require_once "$docroot/webGui/include/Helpers.php";
 extract(parse_plugin_cfg('dynamix', true));
 $omniState = [];
