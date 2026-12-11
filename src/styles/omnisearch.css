@@ -15,98 +15,99 @@
   --omni-shadow:      0 20px 60px color-mix(in srgb, var(--gray-900, #000) 40%, transparent);
 }
 
-#omnisearch .omni-kbd,
+#omni-overlay .omni-kbd,
 #omnisearch-settings .omnisearch-settings-kbd {
   display: inline-block; min-width: 1.6em; padding: 2px 9px; text-align: center;
   font: 600 0.95em/1.5 inherit; color: var(--omni-text); background: var(--omni-surface);
   border: 1px solid color-mix(in srgb, var(--omni-text) 30%, transparent); border-radius: 5px;
   box-shadow: 0 2px 0 color-mix(in srgb, var(--omni-text) 30%, transparent);
 }
-#omnisearch .omni-kbd.omni-kbd-small { min-width: 1.2em; padding: 0 5px; font-size: 0.9em; box-shadow: 0 1px 0 color-mix(in srgb, var(--omni-text) 30%, transparent); }
+#omni-overlay .omni-kbd.omni-kbd-small { min-width: 1.2em; padding: 0 5px; font-size: 0.9em; box-shadow: 0 1px 0 color-mix(in srgb, var(--omni-text) 30%, transparent); }
 
-#omnisearch {
+/* Not the id "omnisearch": the Plugins page gives that id to this plugin's table row. */
+#omni-overlay {
   position: fixed; inset: 0; z-index: 100000;
   background: var(--omni-backdrop); backdrop-filter: blur(2px);
   font-family: inherit;
 }
-#omnisearch .omni-box {
+#omni-overlay .omni-box {
   position: absolute; top: 18vh; left: 50%; transform: translateX(-50%);
   width: min(640px, 92vw); max-height: 64vh; display: flex; flex-direction: column;
   background: var(--omni-surface); color: var(--omni-text);
   border: 1px solid var(--omni-border); border-radius: 12px;
   box-shadow: var(--omni-shadow); overflow: hidden;
 }
-#omnisearch .omni-input {
+#omni-overlay .omni-input {
   width: 100%; max-width: none; box-sizing: border-box; margin: 0; padding: 16px 18px;
   font-size: 1.25em; border: 0; border-bottom: 1px solid var(--omni-line); border-radius: 0;
   background: transparent; color: var(--omni-text); outline: none;
 }
-#omnisearch .omni-input::placeholder { color: var(--omni-muted); }
-#omnisearch .omni-section {
+#omni-overlay .omni-input::placeholder { color: var(--omni-muted); }
+#omni-overlay .omni-section {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 10px 4px 13px; font-size: 0.8em; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
   color: var(--omni-muted); cursor: default;
 }
-#omnisearch .omni-section:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--omni-line); }
-#omnisearch .omni-section .omni-key-hint, #omnisearch .omni-clear { font-weight: normal; text-transform: none; letter-spacing: normal; }
-#omnisearch .omni-clear { color: var(--omni-muted); text-decoration: none; }
-#omnisearch .omni-clear:hover { color: var(--omni-text); text-decoration: underline; }
-#omnisearch .omni-results { list-style: none; margin: 0; padding: 6px; overflow-y: auto; }
-#omnisearch .omni-results:empty { display: none; }
-#omnisearch .omni-item {
+#omni-overlay .omni-section:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--omni-line); }
+#omni-overlay .omni-section .omni-key-hint, #omni-overlay .omni-clear { font-weight: normal; text-transform: none; letter-spacing: normal; }
+#omni-overlay .omni-clear { color: var(--omni-muted); text-decoration: none; }
+#omni-overlay .omni-clear:hover { color: var(--omni-text); text-decoration: underline; }
+#omni-overlay .omni-results { list-style: none; margin: 0; padding: 6px; overflow-y: auto; }
+#omni-overlay .omni-results:empty { display: none; }
+#omni-overlay .omni-item {
   display: flex; align-items: center; gap: 12px; padding: 8px 10px;
   border-radius: 8px; border-left: 3px solid transparent; cursor: pointer;
 }
-#omnisearch .omni-item:hover { background: var(--omni-hover); }
-#omnisearch .omni-item.omni-selected { background: var(--omni-hover); border-left-color: var(--omni-strong); }
-#omnisearch .omni-icon { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; }
-#omnisearch .omni-icon img { max-width: 28px; max-height: 28px; border-radius: 4px; }
-#omnisearch .omni-icon .fa { font-size: 18px; color: var(--omni-muted); }
-#omnisearch .omni-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#omnisearch .omni-title { font-weight: 600; }
-#omnisearch .omni-sub { height: 24px; line-height: 24px; font-size: 0.85em; color: var(--omni-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#omnisearch .omni-state { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8em; color: var(--omni-muted); text-transform: capitalize; }
-#omnisearch .omni-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-#omnisearch .omni-state.omni-state-running::before { background: var(--omni-running); }
-#omnisearch .omni-state.omni-state-stopped::before { background: var(--omni-stopped); }
-#omnisearch .omni-star {
+#omni-overlay .omni-item:hover { background: var(--omni-hover); }
+#omni-overlay .omni-item.omni-selected { background: var(--omni-hover); border-left-color: var(--omni-strong); }
+#omni-overlay .omni-icon { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; }
+#omni-overlay .omni-icon img { max-width: 28px; max-height: 28px; border-radius: 4px; }
+#omni-overlay .omni-icon .fa { font-size: 18px; color: var(--omni-muted); }
+#omni-overlay .omni-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#omni-overlay .omni-title { font-weight: 600; }
+#omni-overlay .omni-sub { height: 24px; line-height: 24px; font-size: 0.85em; color: var(--omni-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#omni-overlay .omni-state { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8em; color: var(--omni-muted); text-transform: capitalize; }
+#omni-overlay .omni-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+#omni-overlay .omni-state.omni-state-running::before { background: var(--omni-running); }
+#omni-overlay .omni-state.omni-state-stopped::before { background: var(--omni-stopped); }
+#omni-overlay .omni-star {
   flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px;
   margin: 0; padding: 0; min-width: 0; border: 0; border-radius: 6px; background: none; box-shadow: none;
   color: var(--omni-muted); cursor: pointer; visibility: hidden;
 }
-#omnisearch .omni-item:hover .omni-star, #omnisearch .omni-item.omni-selected .omni-star, #omnisearch .omni-star.omni-star-on { visibility: visible; }
-#omnisearch .omni-star:hover { background: var(--omni-hover); color: var(--omni-text); }
-#omnisearch .omni-star.omni-star-on { color: var(--omni-text); }
-#omnisearch .omni-star .fa { font-size: 16px; }
-#omnisearch .omni-item.omni-missing .omni-title { color: var(--omni-muted); text-decoration: line-through; }
-#omnisearch .omni-actions {
+#omni-overlay .omni-item:hover .omni-star, #omni-overlay .omni-item.omni-selected .omni-star, #omni-overlay .omni-star.omni-star-on { visibility: visible; }
+#omni-overlay .omni-star:hover { background: var(--omni-hover); color: var(--omni-text); }
+#omni-overlay .omni-star.omni-star-on { color: var(--omni-text); }
+#omni-overlay .omni-star .fa { font-size: 16px; }
+#omni-overlay .omni-item.omni-missing .omni-title { color: var(--omni-muted); text-decoration: line-through; }
+#omni-overlay .omni-actions {
   display: flex; align-items: center; gap: 6px; height: 24px; overflow-x: auto; scrollbar-width: none;
 }
-#omnisearch .omni-actions::-webkit-scrollbar { display: none; }
-#omnisearch .omni-action {
+#omni-overlay .omni-actions::-webkit-scrollbar { display: none; }
+#omni-overlay .omni-action {
   flex: none; margin: 0; padding: 0 10px; height: 22px; min-width: 0; font-size: 0.85em; line-height: 20px;
   border: 1px solid var(--omni-border); border-radius: 6px;
   background: var(--omni-surface); color: var(--omni-text); cursor: pointer;
   text-transform: none; letter-spacing: normal; box-shadow: none;
 }
-#omnisearch .omni-action:hover { border-color: var(--omni-strong); }
-#omnisearch .omni-action.omni-active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
-#omnisearch .omni-status { padding: 0 18px; font-size: 0.9em; color: var(--omni-muted); }
-#omnisearch .omni-status:not(:empty) { padding: 8px 18px; }
-#omnisearch .omni-hint {
+#omni-overlay .omni-action:hover { border-color: var(--omni-strong); }
+#omni-overlay .omni-action.omni-active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
+#omni-overlay .omni-status { padding: 0 18px; font-size: 0.9em; color: var(--omni-muted); }
+#omni-overlay .omni-status:not(:empty) { padding: 8px 18px; }
+#omni-overlay .omni-hint {
   display: flex; align-items: center; gap: 12px;
   padding: 8px 12px 8px 18px; font-size: 0.8em; color: var(--omni-muted);
   background: var(--omni-surface-alt); border-top: 1px solid var(--omni-line);
 }
-#omnisearch .omni-keys { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-#omnisearch .omni-key-hint { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-#omnisearch .omni-settings {
+#omni-overlay .omni-keys { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+#omni-overlay .omni-key-hint { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+#omni-overlay .omni-settings {
   flex: none; display: flex; align-items: center; justify-content: center;
   width: 28px; height: 28px; border-radius: 6px; color: var(--omni-muted); text-decoration: none;
 }
-#omnisearch .omni-settings .fa { font-size: 16px; transition: transform .3s; }
-#omnisearch .omni-settings:hover { background: var(--omni-hover); color: var(--omni-text); }
-#omnisearch .omni-settings:hover .fa { transform: rotate(60deg); }
+#omni-overlay .omni-settings .fa { font-size: 16px; transition: transform .3s; }
+#omni-overlay .omni-settings:hover { background: var(--omni-hover); color: var(--omni-text); }
+#omni-overlay .omni-settings:hover .fa { transform: rotate(60deg); }
 
 #omnisearch-settings {
   --omnisearch-settings-width: 35%;

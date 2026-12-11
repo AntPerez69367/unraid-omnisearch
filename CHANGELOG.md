@@ -3,6 +3,12 @@
 Versions are release dates (`YYYY.MM.DD`, with a letter for a second release on one day): Unraid compares
 plugin versions as text. Each release's section becomes its change notes in Unraid's plugin manager.
 
+## 2026.12.11a
+
+- Fixed: the Plugins page was blurred and could not be clicked. The search box used the id that Unraid gives
+  to the plugin's row on that page.
+- The Plugins page shows a description of Omnisearch and a link to its support page.
+
 ## 2026.12.11
 
 Initial release. Installs on Unraid 7.0.0 or later; tested on Unraid 7.3.4. Bug reports are accepted for 7.3.4 and later.

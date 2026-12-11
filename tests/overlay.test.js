@@ -35,13 +35,13 @@ function boot({ cache, recent, cfg = {} } = {}) {
   const q = sel => w.document.querySelector(sel);
   const t = {
     w, $, server,
-    titles: () => [...w.document.querySelectorAll('#omnisearch .omni-item .omni-title')].map(e => e.textContent),
-    selected: () => (q('#omnisearch .omni-item.omni-selected .omni-title') || {}).textContent,
-    status: () => q('#omnisearch .omni-status').textContent,
+    titles: () => [...w.document.querySelectorAll('#omni-overlay .omni-item .omni-title')].map(e => e.textContent),
+    selected: () => (q('#omni-overlay .omni-item.omni-selected .omni-title') || {}).textContent,
+    status: () => q('#omni-overlay .omni-status').textContent,
     cached: () => JSON.parse(w.localStorage.getItem('omnisearch.index.v2') || 'null'),
-    key: (k, extra = {}) => q('#omnisearch .omni-input').dispatchEvent(new w.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true }, extra))),
-    type: text => { const i = q('#omnisearch .omni-input'); i.value = text; i.dispatchEvent(new w.Event('input', { bubbles: true })); },
-    star: i => w.document.querySelectorAll('#omnisearch .omni-star')[i].dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true })),
+    key: (k, extra = {}) => q('#omni-overlay .omni-input').dispatchEvent(new w.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true }, extra))),
+    type: text => { const i = q('#omni-overlay .omni-input'); i.value = text; i.dispatchEvent(new w.Event('input', { bubbles: true })); },
+    star: i => w.document.querySelectorAll('#omni-overlay .omni-star')[i].dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true })),
     // jQuery 3 runs .then() callbacks asynchronously.
     settle: () => new Promise(r => w.setTimeout(() => w.setTimeout(r, 0), 0)),
   };
@@ -85,7 +85,7 @@ test('refresh redraws changes and keeps the selection on the same item', async (
   await t.answer(t.server.index[0], index(['container:sonarr', 'container:plex', 'page:SMB'], { items: fresh }));
   eq(t.titles(), ['sonarr', 'plex', 'SMB'], 'list after refresh');
   eq(t.selected(), 'SMB', 'selection');
-  ok(!!t.w.document.querySelector('#omnisearch .omni-state.omni-state-stopped'), 'state class updated');
+  ok(!!t.w.document.querySelector('#omni-overlay .omni-state.omni-state-stopped'), 'state class updated');
   eq(t.cached().favorites.length, 3, 'cache updated');
 });
 
@@ -112,14 +112,14 @@ test('Docker stopped: a container favorite says so', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['container:plex'] } });
   t.w.omnisearch.open();
   await t.answer(t.server.index[0], index(['container:plex'], { items: ITEMS.filter(i => i.type === 'page'), unavailable: ['container'] }));
-  eq(t.w.document.querySelector('#omnisearch .omni-sub').textContent, 'Docker is not running.', 'subtitle');
+  eq(t.w.document.querySelector('#omni-overlay .omni-sub').textContent, 'Docker is not running.', 'subtitle');
 });
 
 test('VM service stopped: a VM favorite says so', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['vm:Win 11'] } });
   t.w.omnisearch.open();
   await t.answer(t.server.index[0], index(['vm:Win 11'], { unavailable: ['vm'] }));
-  eq(t.w.document.querySelector('#omnisearch .omni-sub').textContent, 'The VM service is not running.', 'subtitle');
+  eq(t.w.document.querySelector('#omni-overlay .omni-sub').textContent, 'The VM service is not running.', 'subtitle');
 });
 
 test('an unreadable favorites file keeps the shown favorites and reports the error', async () => {
@@ -186,7 +186,7 @@ test('star: optimistic, then the server list', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] } });
   t.w.omnisearch.open();
   t.type('plex'); t.star(0);
-  ok(t.w.document.querySelector('#omnisearch .omni-star').classList.contains('omni-star-on'), 'on at once');
+  ok(t.w.document.querySelector('#omni-overlay .omni-star').classList.contains('omni-star-on'), 'on at once');
   eq(t.server.posts[0].data, { action: 'add', id: 'container:plex' }, 'request');
   await t.answer(t.server.posts[0].d, { favorites: ['page:SMB', 'container:plex'] });
   eq(t.cached().favorites, ['page:SMB', 'container:plex'], 'saved');
@@ -286,11 +286,11 @@ test('hotkey: parse, format, record and trigger', async () => {
   eq(os.hotkeyFromEvent({ code: 'ShiftLeft', shiftKey: true }), null, 'modifier alone ignored');
   const press = extra => t.w.dispatchEvent(new t.w.KeyboardEvent('keydown', Object.assign({ code: 'KeyK', bubbles: true, cancelable: true }, extra)));
   press({ ctrlKey: true });
-  ok(!t.w.document.getElementById('omnisearch'), 'Ctrl+K alone does not open');
+  ok(!t.w.document.getElementById('omni-overlay'), 'Ctrl+K alone does not open');
   press({ ctrlKey: true, shiftKey: true });
-  ok(t.w.document.getElementById('omnisearch').style.display !== 'none', 'Ctrl+Shift+K opens');
+  ok(t.w.document.getElementById('omni-overlay').style.display !== 'none', 'Ctrl+Shift+K opens');
   press({ ctrlKey: true, shiftKey: true });
-  ok(t.w.document.getElementById('omnisearch').style.display === 'none', 'pressed again closes');
+  ok(t.w.document.getElementById('omni-overlay').style.display === 'none', 'pressed again closes');
 });
 
 test('container actions: stop asks first, posts the container id and refreshes', async () => {
@@ -469,7 +469,7 @@ test('recent: records opened items, leaves out favorites, Clear empties it', asy
   eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent')), ['container:plex'], 'recorded');
   t.w.omnisearch.open();
   eq(t.titles(), ['SMB', 'plex'], 'favorites, then recent');
-  t.w.document.querySelector('#omnisearch .omni-clear').dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
+  t.w.document.querySelector('#omni-overlay .omni-clear').dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
   eq(t.titles(), ['SMB'], 'cleared');
 });
 
@@ -477,7 +477,7 @@ test('the selected row shows its actions in place of the subtitle, with the subt
   const t = boot({ cache: { items: [item('container:a', 'a', { subtitle: 'img-a', actions: CT_ACTIONS }), item('container:b', 'b', { subtitle: 'img-b', actions: CT_ACTIONS })], favorites: [] } });
   t.w.omnisearch.open();
   t.type('a');
-  const row = t.w.document.querySelector('#omnisearch .omni-item.omni-selected');
+  const row = t.w.document.querySelector('#omni-overlay .omni-item.omni-selected');
   ok(row.querySelector('.omni-actions') && !row.querySelector('.omni-sub') && row.getAttribute('title') === 'img-a', 'selected row');
 });
 
@@ -485,7 +485,7 @@ test('the pointer selects a row, which shows its actions', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] }, recent: ['container:plex'] });
   t.w.omnisearch.open();
   eq(t.titles(), ['SMB', 'plex'], 'favorite, then recent');
-  const rows = () => t.w.document.querySelectorAll('#omnisearch .omni-item');
+  const rows = () => t.w.document.querySelectorAll('#omni-overlay .omni-item');
   rows()[1].dispatchEvent(new t.w.MouseEvent('mousemove', { bubbles: true }));
   eq(t.selected(), 'plex', 'selected');
   const logs = [...rows()[1].querySelectorAll('.omni-action')].find(b => b.textContent === 'Logs');
@@ -517,7 +517,7 @@ test('a hostile name or description is shown as text, not markup', async () => {
   t.w.omnisearch.open();
   t.type('img');
   eq(t.titles(), [evil], 'title as text');
-  ok(!t.w.document.querySelector('#omnisearch .omni-text img') && !t.w.pwned, 'no element created');
+  ok(!t.w.document.querySelector('#omni-overlay .omni-text img') && !t.w.pwned, 'no element created');
 });
 
 test('links that are not http(s) or a path on this server are refused', async () => {
@@ -535,7 +535,7 @@ test('icons: only images and plain icon classes', async () => {
   const t = boot({ cache: { items: icons.map((icon, i) => item('vm:v' + i, 'v' + i, { icon })), favorites: [] } });
   t.w.omnisearch.open();
   t.type('v');
-  const shown = [...t.w.document.querySelectorAll('#omnisearch .omni-icon')].map(e => e.innerHTML);
+  const shown = [...t.w.document.querySelectorAll('#omni-overlay .omni-icon')].map(e => e.innerHTML);
   eq(shown, ['', '', '', '', '<i class="fa fa-windows"></i>', '<img alt="" src="/plugins/x.png">'], 'icons');
 });
 
@@ -552,7 +552,7 @@ test('translated strings are used, with placeholders filled', async () => {
   const strings = Object.assign({}, STRINGS, { noResults: 'Keine Ergebnisse.', stopConfirm: 'Container %1 stoppen?', favorites: 'Favoriten' });
   const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] }, cfg: { strings } });
   t.w.omnisearch.open();
-  eq(t.w.document.querySelector('#omnisearch .omni-section span').textContent, 'Favoriten', 'heading');
+  eq(t.w.document.querySelector('#omni-overlay .omni-section span').textContent, 'Favoriten', 'heading');
   t.type('zzzz');
   eq(t.status(), 'Keine Ergebnisse.', 'status');
   let asked; t.w.confirm = q => { asked = q; return false; };
@@ -565,6 +565,13 @@ test('a translated page title is also found by its English name', async () => {
   t.w.omnisearch.open();
   t.type('shares');
   eq(t.titles(), ['Freigaben'], 'found');
+});
+
+test('no id or class that Unraid gives its own elements: the Plugins page row of this plugin has id "omnisearch"', async () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles', 'omnisearch.css'), 'utf8');
+  const js = fs.readFileSync(OMNI, 'utf8');
+  eq([...css.matchAll(/#omnisearch(?![-\w])/g)].length, 0, 'the stylesheet does not select #omnisearch');
+  eq([...js.matchAll(/id=["']omnisearch["']/g)].length, 0, 'the script makes no element with id "omnisearch"');
 });
 
 test('every string key the script uses exists in en_US.json', async () => {
