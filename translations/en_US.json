@@ -21,7 +21,8 @@
     "typeToSearch": "Type to search.",
     "typeToSearchFav": "Type to search. To add a favorite, click the star on a result.",
     "commandMessage": "%1: %2",
-    "unknownResponse": "Unraid sent an unknown response."
+    "unknownResponse": "Unraid sent an unknown response.",
+    "cancel": "Cancel"
   },
   "pages": {
     "open": "Open",

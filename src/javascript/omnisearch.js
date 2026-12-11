@@ -248,10 +248,30 @@
       after: ok => { if (ok && a.vm === 'domain-stop' && (byId[it.id] || {}).state === 'running') setStatus(t('vmStopIgnored', it.title), 'warn'); },
     });
   }
+  let asking = null;   // {it, a}: the action whose confirm question shows
+  // An action with a confirm key asks in the status line first: Enter (or its button) runs it, Esc cancels.
   function run(it, a) {
     if ((a.docker || a.vm) && busy.has(busyKey(it, a))) return;
+    if (a.confirm) return ask(it, a);
+    perform(it, a);
+  }
+  function ask(it, a) {
+    asking = { it, a };
+    const button = (label, key, fn) => $('<button type="button" class="omni-confirm-button">').text(label)
+      .append(' ', $('<kbd class="omni-kbd omni-kbd-small">').text(key))
+      .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
+    setStatus(t(a.confirm, it.title), 'confirm');
+    $status.append($('<span class="omni-confirm-buttons">').append(
+      button(a.label, 'Enter', answer).addClass('omni-confirm-yes'), button(t('cancel'), 'Esc', cancelAsk)));
+  }
+  function answer() {
+    const { it, a } = asking; cancelAsk();
+    if ((a.docker || a.vm) && busy.has(busyKey(it, a))) return;
+    perform(it, a);
+  }
+  function cancelAsk() { if (asking) { asking = null; setStatus(''); } }
+  function perform(it, a) {
     addRecent(it);
-    if (a.confirm && !confirm(t(a.confirm, it.title))) return;
     if (a.docker) dockerEvent(it, a);
     else if (a.vm) vmEvent(it, a);
     else if (a.terminal) {
@@ -280,7 +300,7 @@
       .on('click', () => close())
       .appendTo($footer);
     $overlay.on('mousedown', e => { if (e.target === $overlay[0]) close(); });
-    $input.on('input', () => { selected = 0; actionSel = 0; render($input.val()); });
+    $input.on('input', () => { cancelAsk(); selected = 0; actionSel = 0; render($input.val()); });
     $input.on('keydown', onKey);
     $('body').append($overlay);
   }
@@ -371,6 +391,11 @@
   }
 
   function onKey(e) {
+    if (asking && (e.key === 'Enter' || e.key === 'Escape')) {
+      e.preventDefault(); e.stopPropagation();
+      return e.key === 'Enter' ? answer() : cancelAsk();
+    }
+    if (asking && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) cancelAsk();   // the question was for this row
     const it = results[selected], acts = resultActs[selected] || [];
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
@@ -392,8 +417,8 @@
   }
 
   // hint: a search hint; the next search or refresh clears it. busy: an action runs, until its result.
-  // done: an action worked; clears after 5 s. warn, error: stay until the next message.
-  const STATUS_ICONS = { busy: 'fa-circle-o-notch fa-spin', done: 'fa-check', warn: 'fa-exclamation-triangle', error: 'fa-times-circle' };
+  // done: an action worked; clears after 5 s. warn, error: stay until the next message. confirm: see ask().
+  const STATUS_ICONS = { busy: 'fa-circle-o-notch fa-spin', done: 'fa-check', warn: 'fa-exclamation-triangle', error: 'fa-times-circle', confirm: 'fa-question-circle' };
   const DONE_SHOWN_MS = 5000;
   const statusTransient = () => statusKind === 'hint';
   function setStatus(text, kind) {
@@ -418,7 +443,7 @@
     render('');
     refresh.then(changed => { if (changed && isOpen()) rerender(); });
   }
-  function close() { if ($overlay) $overlay.hide(); isOpenNow = false; }
+  function close() { asking = null; if ($overlay) $overlay.hide(); isOpenNow = false; }
   function isOpen() { return isOpenNow; }
 
   window.addEventListener('keydown', e => {

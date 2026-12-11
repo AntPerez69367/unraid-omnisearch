@@ -29,7 +29,7 @@ function boot({ cache, recent, cfg = {} } = {}) {
   $.post = (url, data) => { const d = $.Deferred(); server.posts.push({ url, data, d }); return d.promise(); };
   w.opened = []; w.open = url => { w.opened.push(url); return w.popupBlocked ? null : (w.popup = { location: {}, closed: false, close() { this.closed = true; } }); };
   w.terminals = []; w.openTerminal = (...args) => w.terminals.push(args);
-  w.confirmAnswer = true; w.confirm = () => w.confirmAnswer;
+  w.confirm = () => { throw new Error('the browser confirm() dialog was used'); };
   w.omnisearchConfig = Object.assign({ hotkey: 'ctrl+space', index: '/idx', favorites: true, recent: true, order: ['favorites', 'recent'], strings: STRINGS }, cfg);
   w.eval(fs.readFileSync(OMNI, 'utf8'));
   const q = sel => w.document.querySelector(sel);
@@ -297,10 +297,15 @@ test('container actions: stop asks first, posts the container id and refreshes',
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   t.w.omnisearch.open();
   t.type('plex');
-  t.w.confirmAnswer = false;
   t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  const bar = () => t.w.document.querySelector('#omni-overlay .omni-status');
+  eq([t.status().startsWith('Stop the plex container?'), bar().className], [true, 'omni-status omni-status-confirm'], 'asked in the search box');
   ok(t.server.posts.length === 0, 'stop not sent without confirmation');
-  t.w.confirmAnswer = true;
+  t.key('Escape');
+  ok(t.w.document.getElementById('omni-overlay').style.display !== 'none' && t.status() === '' && t.server.posts.length === 0, 'Esc cancels and keeps the search box open');
+  eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent') || '[]').length, 0, 'a cancelled action is not added to Recent');
+  t.key('Enter');
+  ok(t.server.posts.length === 0 && /Stop the plex/.test(t.status()), 'asked again');
   t.key('Enter');
   eq(t.server.posts[0].data, { action: 'stop', container: 'abc123' }, 'stop request');
   await t.answer(t.server.posts[0].d, { success: true });
@@ -312,7 +317,7 @@ test('container actions: stop asks first, posts the container id and refreshes',
 test('container actions: a failed request says so', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   t.w.omnisearch.open();
-  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   await t.refuse(t.server.posts[0].d, 500);
   eq(t.status(), 'plex: The stop failed.', 'message');
 });
@@ -320,7 +325,7 @@ test('container actions: a failed request says so', async () => {
 test('container actions: an error message in "success" is shown', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   t.w.omnisearch.open();
-  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   await t.answer(t.server.posts[0].d, JSON.stringify({ success: 'Container is busy' }));
   eq(t.status(), 'plex: Container is busy', 'message');
 });
@@ -346,7 +351,7 @@ test('VM actions: start posts the uuid to VMajax and reports the result', async 
 test('VM actions: a stop that the guest ignored is reported', async () => {
   const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
   t.w.omnisearch.open();
-  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  t.type('win'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   await t.answer(t.server.posts[0].d, { success: true, state: 'running' });
   eq(t.status(), 'Win 11: The VM stopped.', 'Unraid says done');
   await t.answer(t.server.index[0], index([], { items: [VM_RUNNING] }));
@@ -358,7 +363,7 @@ test('VM actions: a stop that the guest ignored is reported', async () => {
 test('VM actions: a stop that worked keeps its message', async () => {
   const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
   t.w.omnisearch.open();
-  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  t.type('win'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   await t.answer(t.server.posts[0].d, { success: true, state: 'running' });
   const stopped = Object.assign({}, VM_RUNNING, { state: 'stopped' });
   await t.answer(t.server.index[0], index([], { items: [stopped] }));
@@ -370,13 +375,13 @@ test('VM actions: a stop that worked keeps its message', async () => {
 test('VM actions: Force stop works while a stop that the VM ignores is still waiting', async () => {
   const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
   t.w.omnisearch.open();
-  t.type('win'); t.key('ArrowRight'); t.key('Enter');   // Stop: Unraid holds the request for up to 30 s
+  t.type('win'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');   // Stop: Unraid holds the request for up to 30 s
   eq(t.server.posts[0].data.action, 'domain-stop', 'stop sent');
   t.type('wi'); t.type('win');
   ok(/Wait/.test(t.status()), 'the Wait message stays while the list redraws: ' + t.status());
   t.key('ArrowRight'); t.key('Enter');
   eq(t.server.posts.length, 1, 'Stop again: ignored while it waits');
-  t.key('ArrowRight'); t.key('Enter');
+  t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   eq(t.server.posts.length === 2 && t.server.posts[1].data.action, 'domain-destroy', 'Force stop sent at once');
   await t.answer(t.server.posts[1].d, { success: true });
   eq(t.status(), 'Win 11: The VM is off.', 'force stop result');
@@ -492,15 +497,22 @@ test('VM actions: a failed start with console closes the empty window; a blocked
 
 test('VM actions: Console opens a new tab; stop and force stop ask first', async () => {
   const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
-  let asked = [];
-  t.w.confirm = q => { asked.push(q); return false; };
+  const asked = [];
   t.w.omnisearch.open();
   t.type('win'); t.key('Enter');
   eq(t.w.opened, ['/vnc.html'], 'console');
   t.w.omnisearch.open(); t.type('win'); t.key('ArrowRight'); t.key('Enter');
-  t.key('ArrowRight'); t.key('Enter');
+  asked.push(t.status());
+  t.key('ArrowRight');   // moving on cancels the question
+  ok(!/Stop the/.test(t.status()), 'moving to another action cancels');
+  t.key('Enter');
+  asked.push(t.status());
   ok(t.server.posts.length === 0, 'nothing sent without confirmation');
-  ok(asked[0] === 'Stop the Win 11 VM?' && /without a shutdown/.test(asked[1]), 'questions: ' + JSON.stringify(asked));
+  ok(asked[0].startsWith('Stop the Win 11 VM?') && /without a shutdown/.test(asked[1]), 'questions: ' + JSON.stringify(asked));
+  const buttons = [...t.w.document.querySelectorAll('#omni-overlay .omni-confirm-button')].map(b => b.textContent);
+  eq(buttons, ['Force stop Enter', 'Cancel Esc'], 'buttons: the action and Cancel, with their keys');
+  t.w.document.querySelector('#omni-overlay .omni-confirm-yes').dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
+  eq(t.server.posts.length === 1 && t.server.posts[0].data.action, 'domain-destroy', 'a click on the button runs it');
 });
 
 test('recent: records opened items, leaves out favorites, Clear empties it', async () => {
@@ -597,9 +609,8 @@ test('translated strings are used, with placeholders filled', async () => {
   eq(t.w.document.querySelector('#omni-overlay .omni-section span').textContent, 'Favoriten', 'heading');
   t.type('zzzz');
   eq(t.status(), 'Keine Ergebnisse.', 'status');
-  let asked; t.w.confirm = q => { asked = q; return false; };
   t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
-  eq(asked, 'Container plex stoppen?', 'confirm with placeholder');
+  ok(t.status().startsWith('Container plex stoppen?'), 'confirm with placeholder: ' + t.status());
 });
 
 test('a translated page title is also found by its English name', async () => {

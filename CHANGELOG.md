@@ -12,6 +12,8 @@ plugin versions as text. Each release's section becomes its change notes in Unra
   for an error. A message that the action worked goes away after 5 seconds; warnings and errors stay.
 - Fixed: while a VM ignored Stop (Unraid waits up to 30 seconds), Force stop did nothing and the "Wait"
   message went away. Force stop now works at once, and the message stays until the result.
+- Stop and Force stop ask in the search box instead of a browser dialog. Push Enter (or click the button)
+  to continue; push Esc to cancel.
 
 ## 2026.12.11
 

@@ -28,7 +28,7 @@ Omnisearch finds:
 | Users | Open (Edit User) |
 | webGui pages | Open. A page that Unraid hides from its menu (for example the VM pages when VMs are off) is not found. |
 
-Before Omnisearch stops a container or a VM, it asks you to confirm.
+Before Omnisearch stops a container or a VM, it asks in the search box. Push Enter to continue, or Esc to cancel.
 
 ### Favorites
 
