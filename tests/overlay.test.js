@@ -343,6 +343,8 @@ test('VM actions: a stop that the guest ignored is reported', async () => {
   await t.answer(t.server.posts[0].d, { success: true, state: 'running' });
   eq(t.status(), 'Win 11: The VM stopped.', 'Unraid says done');
   await t.answer(t.server.index[0], index([], { items: [VM_RUNNING] }));
+  await t.answer(t.server.index[1], index([], { items: [VM_RUNNING] }));
+  await t.settle();   // the refresh promise is chained behind the one from opening
   ok(/still running.*Force stop/.test(t.status()), 'the refreshed state corrects it: ' + t.status());
 });
 
