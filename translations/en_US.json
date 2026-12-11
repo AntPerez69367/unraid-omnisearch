@@ -80,7 +80,8 @@
     "vmForceStopFailed": "%1: The VM did not turn off.",
     "popupBlocked": "%1: The browser blocked the console window. Let this site open pop-ups.",
     "vmStopConfirm": "Stop the %1 VM?",
-    "vmForceStopConfirm": "Force stop the %1 VM? The VM stops immediately, without a shutdown. Data that is not saved is lost."
+    "vmForceStopConfirm": "Force stop the %1 VM? The VM stops immediately, without a shutdown. Data that is not saved is lost.",
+    "vmStopIgnored": "%1: The VM is still running. The operating system in the VM did not shut down. To stop the VM immediately, use Force stop."
   },
   "storage": {
     "share": "Share",

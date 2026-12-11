@@ -336,6 +336,16 @@ test('VM actions: start posts the uuid to VMajax and reports the result', async 
   ok(t.server.index.length === 1, 'refresh after the action');
 });
 
+test('VM actions: a stop that the guest ignored is reported', async () => {
+  const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  await t.answer(t.server.posts[0].d, { success: true, state: 'running' });
+  eq(t.status(), 'Win 11: The VM stopped.', 'Unraid says done');
+  await t.answer(t.server.index[0], index([], { items: [VM_RUNNING] }));
+  ok(/still running.*Force stop/.test(t.status()), 'the refreshed state corrects it: ' + t.status());
+});
+
 test('VM actions: libvirt error is shown', async () => {
   const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
   t.w.omnisearch.open();

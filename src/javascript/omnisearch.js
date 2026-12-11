@@ -206,7 +206,11 @@
       const r = parseJSON(res), result = reply(r);
       setStatus(result === true ? t(msg + 'Done', it.title) : t('commandMessage', it.title, result || t('unknownResponse')));
       if (done) done(result === true, r);
-      return loadIndex(true).then(() => rerender());
+      return loadIndex(true).then(() => {
+        // VMajax.php reports a stop as done after 30 s even if the guest ignored the shutdown request.
+        if (result === true && a.vm === 'domain-stop' && (byId[it.id] || {}).state === 'running') setStatus(t('vmStopIgnored', it.title));
+        rerender();
+      });
     }, () => { setStatus(t(msg + 'Failed', it.title)); if (done) done(false, {}); });
   }
   // Events.php answers {success: true}, or an error message in either success or error.
