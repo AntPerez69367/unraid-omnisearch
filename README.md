@@ -130,7 +130,7 @@ npm run test:unraid            # on the Unraid server
 
 ### Browser cache
 
-The search list and favorites are kept in localStorage (`omnisearch.index.v1`). Omnisearch draws from it at once
+The search list and favorites are kept in localStorage (`omnisearch.index.v2`). Omnisearch draws from it at once
 when it opens, then gets the current data from the server and redraws only if something changed.
 Star changes show at once. If a save fails, Omnisearch takes the list from the server when no other change is in progress.
 If a source fails, the browser keeps its cached items of that type.
