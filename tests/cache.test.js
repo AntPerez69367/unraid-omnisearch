@@ -1,5 +1,4 @@
 // Usage: cd tests && npm install && npm test   (needs an Unraid server for its jQuery: dynamix.js)
-// Run the real omnisearch.js with Unraid's jQuery in jsdom, against a fake server.
 const fs = require('fs');
 const { JSDOM } = require('jsdom');
 const [,, JQ, OMNI] = process.argv;
@@ -12,7 +11,6 @@ function boot({ cache, cfg = {} }) {
   if (cache) w.localStorage.setItem('omnisearch.index.v1', JSON.stringify(cache));
   w.eval(fs.readFileSync(JQ, 'utf8'));
   const $ = w.jQuery;
-  // fake server: each request waits until the test resolves it
   const server = { gets: [], posts: [] };
   $.getJSON = () => { const d = $.Deferred(); server.gets.push(d); return d.promise(); };
   $.post = (url, data) => { const d = $.Deferred(); server.posts.push({ url, data, d }); return d.promise(); };
@@ -30,7 +28,6 @@ const item = (id, title, extra = {}) => Object.assign({ type: id.split(':')[0], 
 const ITEMS = [item('container:plex', 'plex', { state: 'running' }), item('container:sonarr', 'sonarr'), item('page:SMB', 'SMB'), item('page:Shares', 'Shares')];
 
 (async () => {
-// 1. Cache present: favorites show at once, before the server answers
 {
   const t = boot({ cache: { items: ITEMS, favorites: ['container:plex', 'page:SMB'] } });
   t.w.omnisearch.open();
@@ -65,7 +62,6 @@ const ITEMS = [item('container:plex', 'plex', { state: 'running' }), item('conta
   ok(t.cached().favorites[0] === 'container:plex', 'confirmed order saved in the cache');
 }
 
-// 5. A refresh that arrives while a star change is unconfirmed does not undo the change
 {
   const t = boot({ cache: { items: ITEMS, favorites: ['container:plex'] } });
   t.w.omnisearch.open();
@@ -74,7 +70,6 @@ const ITEMS = [item('container:plex', 'plex', { state: 'running' }), item('conta
   ok(!JSON.parse(JSON.stringify(t.cached().favorites)).includes('container:plex'), 'refresh during an unconfirmed change keeps the local change');
 }
 
-// 6. No cache: "Wait" message, then the list
 {
   const t = boot({});
   t.w.omnisearch.open();
@@ -84,7 +79,6 @@ const ITEMS = [item('container:plex', 'plex', { state: 'running' }), item('conta
   ok(!/Wait/.test(t.status()), 'Wait message cleared');
 }
 
-// 7. Recent first: moving a favorite keeps it selected (selection by id, not position)
 {
   const t = boot({ cache: { items: ITEMS, favorites: ['container:plex', 'container:sonarr'] }, cfg: { order: ['recent', 'favorites'] } });
   t.w.localStorage.setItem('omnisearch.recent', JSON.stringify(['page:SMB']));
@@ -96,7 +90,6 @@ const ITEMS = [item('container:plex', 'plex', { state: 'running' }), item('conta
 }
 const idle = t => new Promise(r => t.w.setTimeout(r, 1200));   // past the prefill delay (jsdom has no requestIdleCallback)
 
-// 8. No cache: the cache fills once after page load, before any open; the first open is then instant
 {
   const t = boot({});
   ok(t.server.gets.length === 0, 'prefill waits until the page is idle');
@@ -109,14 +102,12 @@ const idle = t => new Promise(r => t.w.setTimeout(r, 1200));   // past the prefi
   ok(t.server.gets.length === 2, 'open still refreshes in the background');
 }
 
-// 9. With a cache: nothing is fetched until Omnisearch opens
 {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   await idle(t);
   ok(t.server.gets.length === 0, 'with a cache: no request on page load');
 }
 
-// 10. Open while the prefill is still in progress: one shared request, Wait message, then the list
 {
   const t = boot({});
   await idle(t);

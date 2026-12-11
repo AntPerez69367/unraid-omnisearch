@@ -1,5 +1,4 @@
 #!/bin/bash
-# Build archive/omnisearch-<version>.txz and write omnisearch.plg with its version and MD5.
 # Usage: ./build.sh [version]     (default version: today's date, YYYY.MM.DD)
 set -euo pipefail
 cd "$(dirname "$0")"

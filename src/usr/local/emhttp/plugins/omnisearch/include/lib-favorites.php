@@ -1,6 +1,4 @@
 <?php
-/* Omnisearch favorites storage. The list is an ordered array of item ids ("container:plex", "page:SMB"),
- * saved on the flash drive so every browser sees the same list. */
 const OMNI_FAV_FILE = '/boot/config/plugins/omnisearch/favorites.json';
 const OMNI_FAV_MAX  = 50;
 
@@ -13,7 +11,7 @@ function omni_fav_load(): array {
     $list = json_decode((string)file_get_contents(OMNI_FAV_FILE), true);
     return is_array($list) ? array_values(array_filter($list, fn($id) => is_string($id) && omni_fav_valid($id))) : [];
   }
-  // First use: start with the pages in Unraid's own Favorites tab.
+  // Seed from Unraid's own Favorites tab.
   $seed = [];
   foreach (@file('/boot/config/favorites.cfg', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $path) {
     $id = 'page:' . basename(trim($path), '.page');

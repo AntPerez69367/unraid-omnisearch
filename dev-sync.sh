@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copy src/ straight into the running webGui for quick testing. Not persistent: a reboot clears it.
+# Copies src/ into the running webGui. A reboot clears it.
 # Usage: ./dev-sync.sh          copy files in (then reload the browser tab)
 #        ./dev-sync.sh remove   take them out again
 set -euo pipefail

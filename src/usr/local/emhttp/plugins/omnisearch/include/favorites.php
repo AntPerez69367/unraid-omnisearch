@@ -1,8 +1,5 @@
 <?php
-/* Omnisearch favorites endpoint.
- * POST action=add|remove id=<item id>
- * POST action=move id=<item id> dir=up|down
- * Answers {favorites: [...]} or {error: "..."}. The webGui adds csrf_token to POSTs and Unraid checks it. */
+// CSRF: the webGui adds csrf_token to every POST and local_prepend.php checks it.
 require_once __DIR__ . '/lib-favorites.php';
 header('Content-Type: application/json');
 

@@ -1,5 +1,4 @@
 #!/bin/bash
-# Build, then install the plugin from the local package as Unraid would (survives reboot).
 # Uninstall with: plugin remove omnisearch.plg
 set -euo pipefail
 cd "$(dirname "$0")"

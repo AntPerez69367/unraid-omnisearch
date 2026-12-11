@@ -1,35 +1,20 @@
-/* Omnisearch styles: the search overlay and the settings page.
- *
- * Colours: all colours come from the --omni-* tokens below. Each token maps to an Unraid 7 theme
- * variable that the white, black, azure and gray themes all define, so Omnisearch follows the theme.
- * The second value in each var() is a fallback for themes without the variable.
- * Do not use a literal colour outside this block.
- *
- * Names: every class and id starts with omni-. Unraid's base styles already use plain names
- * (span.warn, .error, ...), and those rules would apply to ours. */
 :root {
-  /* surfaces */
-  --omni-surface:     var(--background-color, #f2f2f2);         /* box, key caps */
-  --omni-surface-alt: var(--mild-background-color, #e8e8e8);    /* footer */
+  --omni-surface:     var(--background-color, #f2f2f2);
+  --omni-surface-alt: var(--mild-background-color, #e8e8e8);
   --omni-hover:       var(--hover-table-row-background-color, rgba(0,0,0,.05));
-  /* text */
   --omni-text:        var(--text-color, #1c1c1c);
   --omni-muted:       var(--alt-text-color, #909090);
-  /* lines */
   --omni-border:      var(--border-color, #d3d3d3);
-  --omni-line:        var(--hr-color, #cccccc);                 /* separators inside the box */
-  --omni-strong:      var(--input-border-color, #1d1b1b);       /* outline of Unraid form fields */
-  /* status (same in all themes) */
+  --omni-line:        var(--hr-color, #cccccc);
+  --omni-strong:      var(--input-border-color, #1d1b1b);
   --omni-danger:      var(--brand-red, #e22828);
-  --omni-warn:        var(--orange-300, #e68a00);               /* Unraid's warning text colour */
-  --omni-running:     var(--green-200, #33cc33);                /* Docker tab "started" orb */
+  --omni-warn:        var(--orange-300, #e68a00);
+  --omni-running:     var(--green-200, #33cc33);
   --omni-stopped:     var(--gray-500, #808080);
-  /* derived */
   --omni-backdrop:    color-mix(in srgb, var(--gray-900, #000) 50%, transparent);
   --omni-shadow:      0 20px 60px color-mix(in srgb, var(--gray-900, #000) 40%, transparent);
 }
 
-/* ---------- key caps (search box and settings page) ---------- */
 #omnisearch .omni-kbd,
 #omnisearch-settings .omnisearch-settings-kbd {
   display: inline-block; min-width: 1.6em; padding: 2px 9px; text-align: center;
@@ -39,7 +24,6 @@
 }
 #omnisearch .omni-kbd.omni-kbd-small { min-width: 1.2em; padding: 0 5px; font-size: 0.9em; box-shadow: 0 1px 0 color-mix(in srgb, var(--omni-text) 30%, transparent); }
 
-/* ---------- overlay ---------- */
 #omnisearch {
   position: fixed; inset: 0; z-index: 100000;
   background: var(--omni-backdrop); backdrop-filter: blur(2px);
@@ -58,7 +42,6 @@
   background: transparent; color: var(--omni-text); outline: none;
 }
 #omnisearch .omni-input::placeholder { color: var(--omni-muted); }
-/* Group headings inside the result list (Favorites, Recent). */
 #omnisearch .omni-section {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 10px 4px 13px; font-size: 0.8em; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
@@ -86,7 +69,6 @@
 #omnisearch .omni-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 #omnisearch .omni-state.running::before { background: var(--omni-running); }
 #omnisearch .omni-state.stopped::before { background: var(--omni-stopped); }
-/* Favorite star: always visible when on; otherwise only on the hovered or selected row. */
 #omnisearch .omni-star {
   flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px;
   margin: 0; padding: 0; min-width: 0; border: 0; border-radius: 6px; background: none; box-shadow: none;
@@ -105,7 +87,6 @@
   text-transform: none; letter-spacing: normal; box-shadow: none;
 }
 #omnisearch .omni-action:hover { border-color: var(--omni-strong); }
-/* Active action: the theme's text and background colours swapped, so it stands out in every theme. */
 #omnisearch .omni-action.active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
 #omnisearch .omni-status { padding: 0 18px; font-size: 0.9em; color: var(--omni-muted); }
 #omnisearch .omni-status:not(:empty) { padding: 8px 18px; }
@@ -124,16 +105,11 @@
 #omnisearch .omni-settings:hover { background: var(--omni-hover); color: var(--omni-text); }
 #omnisearch .omni-settings:hover .fa { transform: rotate(60deg); }
 
-/* ---------- settings page: everything under #omnisearch-settings (the settings form) ---------- */
-/* Layout: a centered block, 35% of the page wide, but never narrower than its content
-   (label column + gap + the Display order list). Labels are left-aligned in a fixed label column;
-   values line up in the value column. The warning and help boxes span the full block.
-   Below 769px Unraid stacks each label above its value; the block then uses the full width. */
 #omnisearch-settings {
   --omnisearch-settings-width: 35%;
   --omnisearch-settings-label-width: 12em;   /* em, not rem: Unraid sets the root to 62.5% (1rem = 10px) */
   --omnisearch-settings-gap: 2rem;
-  --omnisearch-settings-value-width: 300px;  /* the Display order list */
+  --omnisearch-settings-value-width: 300px;
 }
 @media (min-width: 769px) {
   #omnisearch-settings {
@@ -145,7 +121,7 @@
   #omnisearch-settings dt { text-align: left; }
 }
 #omnisearch-settings blockquote.inline_help { width: 100%; max-width: 100%; margin: 0 0 1rem; }
-/* Unraid 7 makes <dd> a flex column that stretches its children: .omnisearch-settings-setting sets its own width. */
+/* Unraid 7 makes <dd> a flex column that stretches its children. */
 #omnisearch-settings .omnisearch-settings-setting { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; align-self: flex-start; max-width: 560px; }
 #omnisearch-settings .omnisearch-settings-recorder {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
@@ -158,8 +134,6 @@
 #omnisearch-settings .omnisearch-settings-prompt { font-style: italic; animation: omnisearch-settings-pulse 1.2s ease-in-out infinite; }
 @keyframes omnisearch-settings-pulse { 50% { opacity: .4; } }
 
-/* Warning / error panel directly under the shortcut. */
-/* Under the shortcut row, from the label edge to the right edge of the values. */
 #omnisearch-settings .omnisearch-settings-panel {
   display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; width: 100%; margin: -0.5rem 0 1rem;
   padding: 10px 12px; border: 1px solid; border-left-width: 4px; border-radius: 6px; line-height: 1.45;
@@ -178,8 +152,7 @@
 }
 #omnisearch-settings .omnisearch-settings-panel.omnisearch-settings-panel-error .fa { color: var(--omni-danger); }
 
-/* Display order: one rounded container, rows highlight on hover, compact arrow pair at the right.
-   Selectors start with the list id: Unraid's button[type="button"] rules outrank a plain class. */
+/* Selectors start with the list id: Unraid's button[type="button"] rules outrank a plain class. */
 #omnisearch-settings #omnisearch-settings-order-list {
   display: flex; flex-direction: column; gap: 2px; width: var(--omnisearch-settings-value-width); max-width: 100%; box-sizing: border-box;
   padding: 4px; border: 1px solid var(--omni-border); border-radius: 8px;
@@ -202,7 +175,6 @@
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn:hover:not(:disabled),
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn:focus-visible { background: var(--omni-hover); color: var(--omni-text); outline: none; }
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn:disabled { opacity: .3; cursor: default; }
-/* The eye sits apart from the two arrows. */
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn.omnisearch-settings-order-eye,
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn.omnisearch-settings-order-eye:hover { margin-right: 8px; font-size: 13px; }
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-hidden .omnisearch-settings-order-num { opacity: .6; }
