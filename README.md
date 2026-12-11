@@ -4,7 +4,8 @@ A Spotlight-style search for the Unraid webGui. Push **Ctrl+Space** on a webGui 
 The page becomes dark and a search box opens. Type to find a container or a page.
 You can also start or stop a container or a VM from the search box.
 
-Unraid 7.0 or later is necessary.
+Omnisearch installs on Unraid 7.0 or later. It is tested on Unraid 7.3.4: bug reports are accepted for 7.3.4
+and later only.
 
 ## Using it
 
@@ -122,7 +123,7 @@ cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /usr/local/emhttp/plugins/omnisea
 
 `npm run test:unraid` adds three checks that need an Unraid server: Unraid's own `_()` finds every generated
 translation key; every Unraid function, libvirt method, page and VM command that Omnisearch uses exists
-(`tests/unraid-api.test.php`: run it on the oldest release that `min=` in `omnisearch.plg.in` allows); and the
+(`tests/unraid-api.test.php`: run it on each release before you add it to the tested releases); and the
 overlay suite passes with Unraid's jQuery build.
 
 ```bash

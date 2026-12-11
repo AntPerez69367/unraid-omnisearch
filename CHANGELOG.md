@@ -5,7 +5,7 @@ plugin versions as text. Each release's section becomes its change notes in Unra
 
 ## 2026.12.11
 
-Initial release. Requires Unraid 7.0.0 or later.
+Initial release. Installs on Unraid 7.0.0 or later; tested on Unraid 7.3.4. Bug reports are accepted for 7.3.4 and later.
 
 - Global search on every webGui page: push Ctrl+Space to open a search box, type, and push Enter.
 - Searches Docker containers, VMs, user shares, array disks and pools, users, and webGui pages. A translated page
