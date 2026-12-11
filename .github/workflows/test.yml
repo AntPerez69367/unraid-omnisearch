@@ -1,4 +1,5 @@
-name: Test
+name: Test and build
+run-name: Test and build
 
 on:
   push:
