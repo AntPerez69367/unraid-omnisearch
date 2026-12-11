@@ -6,7 +6,8 @@ const { JSDOM } = require('jsdom');
 const JQ = process.env.JQUERY || require.resolve('jquery/dist/jquery.js');
 const PLUGIN = path.join(__dirname, '../src/usr/local/emhttp/plugins/omnisearch');
 const OMNI = path.join(PLUGIN, 'javascript/omnisearch.js');
-const STRINGS = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'include/strings.json'), 'utf8'));
+const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../translations/en_US.json'), 'utf8'));
+const STRINGS = Object.assign({}, ...Object.entries(EN).filter(([section]) => section !== 'help').map(([, keys]) => keys));
 
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { cond ? pass++ : fail++; console.log((cond ? 'PASS ' : 'FAIL ') + msg); };
@@ -321,7 +322,7 @@ test('a translated page title is also found by its English name', async () => {
   eq(t.titles(), ['Freigaben'], 'found');
 });
 
-test('every string key the script uses exists in strings.json', async () => {
+test('every string key the script uses exists in en_US.json', async () => {
   const src = fs.readFileSync(OMNI, 'utf8');
   const used = [...src.matchAll(/\bt\('([A-Za-z]+)'/g)].map(m => m[1])
     .concat(...['start', 'stop', 'restart'].map(a => [a + 'Wait', a + 'Done', a + 'Failed']), 'running', 'stopped');

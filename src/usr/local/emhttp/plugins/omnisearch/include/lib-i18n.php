@@ -1,10 +1,20 @@
 <?php
-// English text lives only in strings.json. Translations come from Unraid's language files
-// (languages/<locale>/omnisearch.txt), loaded by Translations.php or parse_plugin('omnisearch').
+// strings.json and languages/ are generated from translations/*.json by tools/build-translations.php.
+defined('OMNI_STRINGS') || define('OMNI_STRINGS', __DIR__ . '/strings.json');
 
 function omni_strings(): array {
   static $strings;
-  return $strings ??= json_decode(file_get_contents(__DIR__ . '/strings.json'), true);
+  return $strings ??= json_decode(@file_get_contents(OMNI_STRINGS) ?: '{}', true);
+}
+
+// Unraid reads translations only from languages/<locale>/, a folder its language packs own: copy ours
+// in only when that pack is installed, and delete Unraid's cache of the old copy (the .dot file).
+function omni_install_language(string $docroot, string $locale, string $plugin = __DIR__ . '/..'): void {
+  if (!preg_match('/^[a-z]{2,3}_[A-Z]{2}$/', $locale) || !is_dir("$docroot/languages/$locale")) return;
+  $src = "$plugin/languages/$locale/omnisearch.txt";
+  $dst = "$docroot/languages/$locale/omnisearch.txt";
+  if (!is_file($src) || (is_file($dst) && md5_file($src) === md5_file($dst))) return;
+  if (@copy($src, $dst)) @unlink("$docroot/languages/$locale/omnisearch.dot");
 }
 
 // Unraid's _() returns HTML (&apos;, <b>, <i>); callers here need plain text.

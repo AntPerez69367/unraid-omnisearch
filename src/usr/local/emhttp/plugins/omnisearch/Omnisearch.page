@@ -59,7 +59,7 @@ $(function () {
   const os = window.omnisearch;
   const $hidden = $('#omnisearch-settings-hotkey'), $rec = $('#omnisearch-settings-recorder'), $panel = $('#omnisearch-settings-panel'), $apply = $('#omnisearch-settings-apply');
   const saved = $hidden.val();
-  // Unraid's _( )_ translation turns quotes into HTML entities (&apos;).
+  // Unraid's translation markers turn quotes into HTML entities (&apos;).
   const plain = s => $('<textarea>').html(s).text();
   const $opts = $('input.omnisearch-settings-opt'), $order = $('#omnisearch-settings-order'), $olist = $('#omnisearch-settings-order-list');
   const savedOpts = $opts.map((i, el) => $(el).val()).get(), savedOrder = $order.val();

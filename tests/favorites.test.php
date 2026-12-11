@@ -5,7 +5,12 @@ $dir = sys_get_temp_dir() . '/omnisearch-test-' . getmypid();
 define('OMNI_FAV_FILE', "$dir/favorites.json");
 define('OMNI_FAV_SEED', "$dir/favorites.cfg");
 define('OMNI_FAV_LOCK', "$dir/favorites.lock");
-$src = __DIR__ . '/../src/usr/local/emhttp/plugins/omnisearch/include';
+$root = dirname(__DIR__);
+$build = "$dir/plugin";
+exec(sprintf('%s %s %s 2>&1', PHP_BINARY, escapeshellarg("$root/tools/build-translations.php"), escapeshellarg($build)), $out, $rc);
+if ($rc) { echo implode("\n", $out), "\n"; exit(1); }
+define('OMNI_STRINGS', "$build/include/strings.json");
+$src = "$root/src/usr/local/emhttp/plugins/omnisearch/include";
 require "$src/lib-favorites.php";
 require "$src/lib-settings.php";
 ini_set('error_log', "$dir/php.log");
@@ -71,6 +76,59 @@ eq(omni_list_order(['ORDER' => 'bogus,recent,recent']), ['recent', 'favorites'],
 eq(omni_list_order([]), ['favorites', 'recent'], 'no ORDER');
 ok(!omni_list_shown(['RECENT' => 'no'], 'recent') && omni_list_shown(['RECENT' => 'yes'], 'recent'), 'shown');
 
-array_map('unlink', glob("$dir/*")); rmdir($dir);
+echo "# translations\n";
+function build(array $files): array {
+  global $root, $dir;
+  $src = "$dir/tr-" . uniqid(); $out = "$src-out";
+  mkdir($src);
+  copy("$root/translations/en_US.json", "$src/en_US.json");
+  foreach ($files as $name => $json) file_put_contents("$src/$name", is_string($json) ? $json : json_encode($json));
+  exec(sprintf('%s %s %s %s 2>&1', PHP_BINARY, escapeshellarg("$root/tools/build-translations.php"), escapeshellarg($out), escapeshellarg($src)), $lines, $rc);
+  return [$rc, implode("\n", $lines), $out];
+}
+$en = json_decode(file_get_contents("$root/translations/en_US.json"), true);
+[$rc, $msg, $out] = build(['de_DE.json' => ['searchBox' => ['noResults' => 'Keine Ergebnisse.'], 'containers' => ['stopConfirm' => 'Container %1 stoppen?'],
+  'help' => ['omnisearch_settings_order_plug' => '<p>Hilfe</p>']]]);
+eq($rc, 0, 'valid translation builds');
+$txt = file_get_contents("$out/languages/de_DE/omnisearch.txt");
+ok(str_contains($txt, "\nNo results=Keine Ergebnisse.\n"), 'key is the English text without punctuation');
+ok(str_contains($txt, "\nStop the %1 container=Container %1 stoppen?\n"), 'placeholders kept');
+ok(str_contains($txt, ":omnisearch_settings_order_plug:\n<p>Hilfe</p>\n:end"), 'help block');
+eq(json_decode(file_get_contents("$out/include/strings.json"), true)['noResults'], 'No results.', 'English strings.json');
+foreach ([
+  'unknown key'         => ['de_DE.json', ['searchBox' => ['noSuchKey' => 'x']], 'unknown key "noSuchKey"'],
+  'unknown section'     => ['de_DE.json', ['other' => []], 'unknown section "other"'],
+  'missing placeholder' => ['de_DE.json', ['containers' => ['stopConfirm' => 'Stoppen?']], 'placeholders %1'],
+  'two lines'           => ['de_DE.json', ['searchBox' => ['noResults' => "a\nb"]], 'one line'],
+  'bad file name'       => ['german.json', [], 'must be a locale'],
+  'invalid JSON'        => ['de_DE.json', '{', 'not valid JSON'],
+] as $case => [$name, $json, $want]) {
+  [$rc, $msg] = build([$name => $json]);
+  ok($rc === 1 && str_contains($msg, $want), "refused: $case ($msg)");
+}
+
+echo "# settings page matches en_US.json\n";
+$page = file_get_contents("$root/src/usr/local/emhttp/plugins/omnisearch/Omnisearch.page");
+preg_match_all('/_\((.+?)\)_/', $page, $m);
+$english = array_merge(...array_values(array_diff_key($en, ['help' => 1])));
+eq(array_values(array_diff(array_unique($m[1]), $english, ['Apply', 'Done', 'Default'])), [], 'every _( )_ text is in en_US.json');
+preg_match_all('/^:(\w+_plug):\n(.*?)^:end$/ms', $page, $blocks, PREG_SET_ORDER);
+eq(array_combine(array_column($blocks, 1), array_map(fn($b) => rtrim($b[2], "\n"), $blocks)), $en['help'], 'help blocks match');
+
+echo "# install into Unraid's languages folder\n";
+$docroot = "$dir/docroot"; mkdir("$docroot/languages/de_DE", 0755, true);
+require_once "$src/lib-i18n.php";
+omni_install_language($docroot, 'fr_FR', $out);
+ok(!is_dir("$docroot/languages/fr_FR"), 'no folder created for a language that is not installed');
+file_put_contents("$docroot/languages/de_DE/omnisearch.dot", 'old cache');
+omni_install_language($docroot, 'de_DE', $out);
+ok(is_file("$docroot/languages/de_DE/omnisearch.txt") && !is_file("$docroot/languages/de_DE/omnisearch.dot"), 'copied, old cache deleted');
+file_put_contents("$docroot/languages/de_DE/omnisearch.dot", 'current cache');
+omni_install_language($docroot, 'de_DE', $out);
+ok(is_file("$docroot/languages/de_DE/omnisearch.dot"), 'unchanged file: cache kept');
+omni_install_language($docroot, '../de_DE', $out);
+ok(!is_file("$dir/de_DE/omnisearch.txt"), 'a path in the locale is ignored');
+
+exec('rm -rf ' . escapeshellarg($dir));
 echo "\n$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

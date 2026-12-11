@@ -141,12 +141,18 @@ If a source can fail, let it throw: the index logs it, returns the other sources
 
 Omnisearch is ready for translation; it ships in English only.
 
-- English text lives in `include/strings.json` (search box and server messages) and in `_( )_` markers in `Omnisearch.page` (settings).
-- Unraid looks translations up in `languages/<locale>/omnisearch.txt`, keyed by the English text without punctuation.
-  The settings page loads that file through its URL (`/Settings/Omnisearch`); the search box and the endpoints load it explicitly.
+- `translations/en_US.json` holds all English text, in sections (`searchBox`, `pages`, `containers`, `favoritesFile`,
+  `settingsPage`, `help`). Code refers to the keys; the settings page keeps its English inline in `_( )_` markers,
+  and `npm test` checks that they match.
+- To add a language, copy `en_US.json` to `<locale>.json` (for example `de_DE.json`) and translate the values.
+  Leave out any key: it shows in English. Keep the `%1`/`%2` placeholders.
+- `build.sh` and `dev-sync.sh` run `tools/build-translations.php`. It writes `include/strings.json` (English) and
+  `languages/<locale>/omnisearch.txt` (Unraid's format) into the package, and stops on unknown keys, missing
+  placeholders, or invalid JSON.
+- Unraid reads translations only from `/usr/local/emhttp/languages/<locale>/`, a folder its language packs own.
+  When that language pack is installed, Omnisearch copies its file there on page load and deletes Unraid's
+  cached copy (`omnisearch.dot`) after an update. It never creates the folder.
 - Page titles use the language files of their tab, as in Unraid's menus. A translated page is also found by its English name.
-- `translations/omnisearch.txt` is the template for translators. After a text change, run `php tools/translation-template.php`;
-  `npm test` fails while the template is out of date.
 
 ## Releasing
 

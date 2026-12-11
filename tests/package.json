@@ -2,7 +2,7 @@
   "name": "omnisearch-tests",
   "private": true,
   "scripts": {
-    "test": "node overlay.test.js && php favorites.test.php && php ../tools/translation-template.php --check",
+    "test": "node overlay.test.js && php favorites.test.php",
     "test:js": "node overlay.test.js",
     "test:php": "php favorites.test.php",
     "test:unraid-jquery": "JQUERY=/usr/local/emhttp/webGui/javascript/dynamix.js node overlay.test.js"

@@ -8,5 +8,6 @@ DEST=/usr/local/emhttp/plugins/omnisearch
 if [[ "${1:-}" == remove ]]; then rm -rf "$DEST"; echo "Removed $DEST"; exit 0; fi
 rm -rf "$DEST"; mkdir -p "$DEST"
 cp -r src/usr/local/emhttp/plugins/omnisearch/. "$DEST/"
+php tools/build-translations.php "$DEST"
 chown -R root:root "$DEST"; find "$DEST" -type d -exec chmod 755 {} +; find "$DEST" -type f -exec chmod 644 {} +
 echo "Synced to $DEST. Reload the webGui and press Ctrl+Space."

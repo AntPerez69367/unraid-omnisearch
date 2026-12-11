@@ -5,6 +5,7 @@ Link="nav-user"
 require_once "$docroot/plugins/dynamix/include/Wrappers.php";
 require_once "$docroot/plugins/omnisearch/include/lib-settings.php";
 require_once "$docroot/plugins/omnisearch/include/lib-i18n.php";
+omni_install_language($docroot, $GLOBALS['locale'] ?? '');
 parse_plugin('omnisearch');
 $omniCfg   = parse_plugin_cfg('omnisearch');
 $omniDir   = '/plugins/omnisearch';
