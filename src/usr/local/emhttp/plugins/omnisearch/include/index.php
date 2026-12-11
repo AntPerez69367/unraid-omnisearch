@@ -1,10 +1,7 @@
 <?php
-/* Omnisearch index: returns every searchable item as JSON.
- * Item shape: {type, id, title, subtitle, icon, url, state, actions[]}
- * Add a new source by writing a function that returns items and adding it to $sources. */
 $docroot ??= ($_SERVER['DOCUMENT_ROOT'] ?: '/usr/local/emhttp');
 header('Content-Type: application/json');
-// Load at file scope: DockerClient.php defines globals ($dockerManPaths, ...) that its methods rely on.
+// File scope: DockerClient.php defines globals ($dockerManPaths, ...) that its methods rely on.
 require_once __DIR__ . '/lib-favorites.php';
 $omniDocker = is_file('/var/run/dockerd.pid');
 if ($omniDocker) require_once "$docroot/plugins/dynamix.docker.manager/include/DockerClient.php";
@@ -20,7 +17,6 @@ function omni_pages(string $docroot): array {
     if (!empty($info['Title'])) $titleOf[$name] = $info['Title'];
     elseif ($menuOf[$name] === 'Tasks') $titleOf[$name] = $name;   // top-level tabs have no Title
   }
-  // Walk up the Menu chain to the top-level tab (a page whose Menu is "Tasks").
   $rootOf = function ($name) use ($menuOf) {
     for ($i = 0, $cur = $name; $i < 8 && isset($menuOf[$cur]); $i++) {
       if ($menuOf[$cur] === 'Tasks') return $cur;
@@ -33,7 +29,7 @@ function omni_pages(string $docroot): array {
     $menu = $menuOf[$name];
     if ($menu === '' || in_array($menu, ['Buttons', 'xmenu'])) continue;
     $root = $rootOf($name);
-    if ($root === null) continue;                     // not reachable from a tab
+    if ($root === null) continue;
     $url = $root === $name ? "/$name" : "/$root/$name";
     $parent = ($menu !== 'Tasks' && isset($titleOf[$menu])) ? $titleOf[$menu] : $root;
     $items[] = [
@@ -49,7 +45,7 @@ function omni_containers(string $docroot): array {
   global $omniDocker;
   if (!$omniDocker) return [];
   $client = new DockerClient();
-  $info = (new DockerTemplates())->getAllInfo();   // resolves WebUI URLs and icons the same way the Docker tab does
+  $info = (new DockerTemplates())->getAllInfo();   // resolves [IP]/[PORT] WebUI placeholders and icons
   $items = [];
   foreach ($client->getDockerContainers() as $ct) {
     $name = $ct['Name']; $i = $info[$name] ?? [];

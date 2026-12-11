@@ -2,12 +2,11 @@ Menu="Buttons:300"
 Link="nav-user"
 ---
 <?php
-/* Omnisearch: loaded on every webGui page through the Buttons menu. */
 require_once "$docroot/plugins/dynamix/include/Wrappers.php";
 require_once "$docroot/plugins/omnisearch/include/lib-settings.php";
 $omniCfg   = parse_plugin_cfg('omnisearch');
 $omniDir   = '/plugins/omnisearch';
-$omniVer   = max(@filemtime("$docroot$omniDir/javascript/omnisearch.js"), @filemtime("$docroot$omniDir/styles/omnisearch.css"));   // cache-buster
+$omniVer   = max(@filemtime("$docroot$omniDir/javascript/omnisearch.js"), @filemtime("$docroot$omniDir/styles/omnisearch.css"));
 ?>
 <link rel="stylesheet" href="<?=$omniDir?>/styles/omnisearch.css?v=<?=$omniVer?>">
 <script>

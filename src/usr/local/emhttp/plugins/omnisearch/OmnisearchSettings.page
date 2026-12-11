@@ -12,8 +12,6 @@ $omniFav    = ($omniCfg['FAVORITES'] ?? 'yes') === 'no' ? 'no' : 'yes';
 $omniRecent = ($omniCfg['RECENT'] ?? 'yes') === 'no' ? 'no' : 'yes';
 $omniOrder  = implode(',', omni_list_order($omniCfg));
 ?>
-<!-- Styles: styles/omnisearch.css, all scoped under #omnisearch-settings (the form) with omnisearch-settings-* names.
-     Elements that use Unraid styling on purpose keep Unraid names: Default/Apply/Done, buttons-spaced, inline_help. -->
 
 <form markdown="1" id="omnisearch-settings" name="omnisearch_settings" method="POST" action="/update.php" target="progressFrame">
 <input type="hidden" name="#file" value="omnisearch/omnisearch.cfg">
@@ -63,10 +61,8 @@ $(function () {
   const DEFAULT = 'ctrl+space';
   const $hidden = $('#omnisearch-settings-hotkey'), $rec = $('#omnisearch-settings-recorder'), $panel = $('#omnisearch-settings-panel'), $apply = $('#omnisearch-settings-apply');
   const saved = $hidden.val();
-  // Unraid's _( )_ translation turns quotes into HTML entities (&apos;); decode before showing as text.
+  // Unraid's _( )_ translation turns quotes into HTML entities (&apos;).
   const plain = s => $('<textarea>').html(s).text();
-  // This page controls Apply, so that an error in the shortcut always keeps Apply disabled.
-  // FAVORITES and RECENT are hidden inputs ("yes" / "no") that the eye buttons in the list change.
   const $opts = $('input.omnisearch-settings-opt'), $order = $('#omnisearch-settings-order'), $olist = $('#omnisearch-settings-order-list');
   const savedOpts = $opts.map((i, el) => $(el).val()).get(), savedOrder = $order.val();
   let hotkeyError = false;
@@ -76,8 +72,7 @@ $(function () {
     $apply.prop('disabled', !changed || hotkeyError);
   }
 
-  // Display order: one row per list,  (spans, not <ol>/<li>: Markdown moves block elements out of the <dd>)
-  // with up and down arrows. The value is saved as ORDER="a,b".
+  // Spans, not <ol>/<li>: Unraid's Markdown pass moves block elements out of the <dd>.
   const LIST_NAMES = { favorites: plain('_(Favorites)_'), recent: plain('_(Recent)_') };
   const $shownInput = name => $(`input[name=${name.toUpperCase()}]`);
   const isShown = name => $shownInput(name).val() !== 'no';
@@ -116,7 +111,7 @@ $(function () {
       $row.attr('data-list', name);
       $olist.append($row);
     });
-    if (focus) {   // keep keyboard focus on the same button of the row; use another button if this one is now disabled
+    if (focus) {
       const $btns = $olist.find(`.omnisearch-settings-order-item[data-list=${focus.name}] .omnisearch-settings-order-btn`);
       ($btns.filter(`[data-dir=${focus.dir}]:not(:disabled)`)[0] || $btns.filter(':not(:disabled)')[0] || {focus(){}}).focus();
     }
@@ -132,10 +127,9 @@ $(function () {
 
   if (!os) { showPanel('error', '_(The Omnisearch script did not load. Reload the page.)_'); return; }
 
-  // Shortcuts that the browser keeps. A web page cannot use them.
+  // The browser handles these before the page sees them.
   const BLOCKED = ['ctrl+t', 'ctrl+w', 'ctrl+n', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+w', 'ctrl+tab', 'ctrl+shift+tab',
                    'meta+t', 'meta+w', 'meta+n', 'meta+q', 'meta+shift+t', 'meta+shift+n', 'meta+tab', 'alt+f4', 'alt+tab'];
-  // Text follows ASD-STE100: short sentences, active voice, one instruction per sentence.
   const WARN = {
     'ctrl+k':     "_(Ctrl + K opens the Unraid GUI Search. Omnisearch replaces it.)_",
     'meta+k':     "_(Cmd + K opens the Unraid GUI Search on a Mac. Omnisearch replaces it.)_",
@@ -156,7 +150,6 @@ $(function () {
     return ['', ''];
   }
 
-  // Draw the shortcut as key caps: Ctrl + Space -> [Ctrl] + [Space]
   function drawKeys(spec) {
     $rec.empty().removeClass('omnisearch-settings-recording');
     os.formatHotkey(spec).split(' + ').forEach((k, i) => {
@@ -188,14 +181,14 @@ $(function () {
   $rec.on('blur', stopRecording);
   $rec.on('keydown', function (e) {
     if (!recording) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startRecording(); }   // keyboard access
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startRecording(); }
       return;
     }
-    if (e.key === 'Tab') return;                                // let Tab move focus as usual
+    if (e.key === 'Tab') return;
     e.preventDefault(); e.stopPropagation();
     if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey) { stopRecording(); return; }
     const spec = os.hotkeyFromEvent(e.originalEvent);
-    if (!spec) return;                                          // modifier alone: keep waiting
+    if (!spec) return;
     recording = false;
     set(spec);
   });

@@ -15,7 +15,6 @@
 - Initial version: global search overlay for containers and webGui pages.
 </CHANGES>
 
-<!-- Remove older package versions kept on the flash drive. -->
 <FILE Run="/bin/bash">
 <INLINE>
 find /boot/config/plugins/&name;/ -name '&name;-*.txz' ! -name '&name;-&version;.txz' -delete 2>/dev/null

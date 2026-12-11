@@ -120,6 +120,11 @@ If a source can fail, let it throw: the index logs it and still returns the othe
 
 ### Notes on the webGui
 
+- Styles: every colour comes from the `--omni-*` tokens at the top of `omnisearch.css`, which map to
+  Unraid 7 theme variables (white, black, azure and gray all define them). Use no literal colours elsewhere.
+- Names: every class and id is prefixed (`omni-`, `omnisearch-settings-`): Unraid's base styles use plain
+  names (`span.warn`, `.error`) that would otherwise apply to ours.
+
 - POSTs from the page get `csrf_token` added automatically (`$.ajaxPrefilter` in the webGui).
 - Container start/stop/restart reuse Unraid's own `dynamix.docker.manager/include/Events.php`,
   which expects the container **ID**.
