@@ -2,9 +2,10 @@
 
 A Spotlight-style search for the Unraid webGui. Push **Ctrl+Space** on a webGui page.
 The page becomes dark and a search box opens. Type to find a container or a page.
-You can also start, stop, or restart a container from the search box.
+You can also start or stop a container or a VM from the search box.
 
-Unraid 7.0 or later is necessary.
+Omnisearch installs on Unraid 7.0 or later. It is tested on Unraid 7.3.4: bug reports are accepted for 7.3.4
+and later only.
 
 ## Using it
 
@@ -16,8 +17,18 @@ Unraid 7.0 or later is necessary.
 | Enter | Does the selected action (the first action if you do not select one) |
 | Esc, or click outside the box | Closes the search box |
 
-Container actions: Open WebUI, Logs, Console, Start, Stop, Restart, Show in Docker tab.
-Before Omnisearch stops a container, it asks you to confirm.
+Omnisearch finds:
+
+| Item | Actions |
+|---|---|
+| Docker containers | Open WebUI, Logs, Console, Start, Stop |
+| VMs | Console, Start, Start with console, Stop, Force stop, Resume (a paused VM), Edit |
+| User shares | Open (share settings), Browse |
+| Array disks, pools and the boot device | Open (device page), Browse |
+| Users | Open (Edit User) |
+| webGui pages | Open. A page that Unraid hides from its menu (for example the VM pages when VMs are off) is not found. |
+
+Before Omnisearch stops a container or a VM, it asks you to confirm.
 
 ### Favorites
 
@@ -61,62 +72,110 @@ short sentences, active voice, one instruction in each sentence, approved words 
 ## Layout
 
 ```
-src/usr/local/emhttp/plugins/omnisearch/   what gets installed
-  Omnisearch.page        Menu="Buttons": included on every webGui page; loads the JS/CSS
-  OmnisearchSettings.page   Settings → User Utilities → Omnisearch (shortcut recorder)
+src/                     the plugin; installed to /usr/local/emhttp/plugins/omnisearch/
+  OmnisearchButton.page  Menu="Buttons": included on every webGui page; loads the JS/CSS
+  Omnisearch.page        Settings → User Utilities → Omnisearch (/Settings/Omnisearch)
   default.cfg            default settings (overridden by /boot/config/plugins/omnisearch/omnisearch.cfg)
-  include/index.php      builds the search list as JSON (one function per source), plus the favorites
+  include/index.php      builds the search list as JSON: reads Unraid's state, runs the sources, adds the favorites
+  include/lib-sources.php    one function per source; each turns Unraid's data into search items
   include/favorites.php  POST add / remove / move a favorite
-  include/lib-favorites.php  favorites storage (load, save, id check)
+  include/lib-favorites.php  favorites storage (load, save, id check, lock)
   include/lib-settings.php   list order and show/hide settings
+  include/lib-i18n.php   translated strings, and installing a language file
   javascript/omnisearch.js   hotkey, overlay, fuzzy matching, actions
-  styles/omnisearch.css  overlay styles, light and dark
-omnisearch.plg.in        plugin installer template (build.sh fills in version and MD5)
-build.sh                 makes archive/omnisearch-<version>.txz and omnisearch.plg
+  styles/omnisearch.css  overlay and settings page styles
+translations/            en_US.json (all English text) and <locale>.json translations
+tools/build-translations.mjs  generates strings.json and Unraid language files at build time
+tests/                   npm test (overlay, translations, favorites); npm run test:unraid on the server
+omnisearch.plg.in        plugin installer template (build.sh fills in version, SHA-256 and change notes)
+build.sh                 makes archive/omnisearch-<version>.txz and archive/omnisearch.plg
+CHANGELOG.md             change notes; build.sh needs a section for the version
+.github/workflows/release.yml  builds and publishes a release when a version tag is pushed
 dev-sync.sh              copies src/ into the live webGui for quick testing (lost at reboot)
 install-local.sh         builds and installs the plugin properly from the local package
 ```
 
 ## Developing
 
+`dev-sync.sh`, `build.sh` and the tests need Node 18 or later on the machine that runs them
+(on the Unraid server too, for `dev-sync.sh`). The tests also need PHP 8.
+
 ```bash
 ./dev-sync.sh            # copy into /usr/local/emhttp/plugins/omnisearch, then reload the browser
 ./dev-sync.sh remove     # take it out again
 
 # test the index without a browser:
-cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /mnt/user/projects/unraid-omnisearch/src/usr/local/emhttp/plugins/omnisearch/include/index.php | head -c 600
+cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /usr/local/emhttp/plugins/omnisearch/include/index.php | head -c 600
 ```
 
 ### Tests
 
-`tests/cache.test.js` runs the real `omnisearch.js` with Unraid's jQuery in jsdom, against a fake server:
-instant open from the browser cache, first-load prefill, background refresh, optimistic favorites and rollback, selection kept by id.
+`npm test` runs anywhere with Node 18+ and PHP 8 (the release workflow runs it before every release):
+
+- `tests/overlay.test.js` runs the real `omnisearch.js` in jsdom against a fake server: cache and refresh,
+  prefill, optimistic favorites and resync, search ranking, hotkeys, container and VM actions, Recent,
+  translated strings, and hostile names, links and icons.
+- `tests/translations.test.js` covers the translation generator: output, and each refusal.
+- `tests/sources.test.php` runs each source on simulated Unraid data (pages and `Cond=`, containers, VMs, shares,
+  disks and pools, users), and checks that every label and status string exists.
+- `tests/favorites.test.php` covers favorites storage (ids, seeding, damaged file, parallel updates), the list
+  settings, the settings page text against `en_US.json`, and installing a language file.
+
+`npm run test:unraid` adds three checks that need an Unraid server: Unraid's own `_()` finds every generated
+translation key; every Unraid function, libvirt method, page and VM command that Omnisearch uses exists
+(`tests/unraid-api.test.php`: run it on each release before you add it to the tested releases); and the
+overlay suite passes with Unraid's jQuery build.
 
 ```bash
-cd tests && npm install && npm test      # on the Unraid server (uses its dynamix.js)
+cd tests && npm ci && npm test
+npm run test:unraid            # on the Unraid server
 ```
 
 ### Browser cache
 
-The search list and favorites are kept in localStorage (`omnisearch.index.v1`). Omnisearch draws from it at once
+The search list and favorites are kept in localStorage (`omnisearch.index.v2`). Omnisearch draws from it at once
 when it opens, then gets the current data from the server and redraws only if something changed.
-Star changes show at once and roll back if the save fails.
+Star changes show at once. If a save fails, Omnisearch takes the list from the server when no other change is in progress.
+If a source fails, the browser keeps its cached items of that type.
 In a browser without a cache, Omnisearch fills the cache once after the first page load, when the page is idle.
 With a cache, nothing is fetched until Omnisearch opens. Change the cache key if the item format changes.
 
 ### Adding a search source
 
-Write a function in `include/index.php` that returns items, and add its name to `$sources`.
-Each item:
+Write a function in `include/lib-sources.php` that turns Unraid's data into items, test it in
+`tests/sources.test.php`, and add it to `$sources` in `include/index.php` under its item type. Each item:
 
 ```php
-['type' => 'share', 'id' => 'share:media', 'title' => 'media', 'subtitle' => 'User share',
- 'icon' => 'fa-folder', 'url' => '/Shares/Share?name=media',
- 'actions' => [['id' => 'open', 'label' => 'Open']]]
+['type' => 'share', 'id' => 'share:media', 'title' => 'media', 'subtitle' => 'Share',
+ 'icon' => 'fa-folder-o', 'url' => '/Shares/Share?name=media',
+ 'actions' => [omni_action('open', 'open'), omni_action('browse', 'browse', ['url' => '/Shares/Browse?dir=/mnt/user/media'])]]
 ```
 
-`open` navigates to `url`. New action ids need a `case` in `run()` in `omnisearch.js`.
-If a source can fail, let it throw: the index logs it and still returns the other sources.
+An action does one of these, so a new source needs no change in `omnisearch.js`:
+
+| Field | Does |
+|---|---|
+| `url` (or none: the item's `url`) | Opens the link. `newTab: true` opens it in a new tab. |
+| `terminal` | Opens Unraid's terminal: `['docker', name, '.log' or shell]` |
+| `docker` | Sends `start` or `stop` to Unraid's `Events.php`, with the item's `cid` |
+| `vm` | Sends a command (`domain-start`, ...) to Unraid's `VMajax.php`, with the item's `uuid` |
+
+Two more fields:
+
+- `confirm`: a string key. Omnisearch asks this question before it runs the action.
+- `msg`: the prefix of the status strings, if it is not the id. A `docker` or `vm` action shows the strings
+  `<prefix>Wait`, `<prefix>Done` and `<prefix>Failed` (Start with console uses the `vmStart...` strings).
+
+A type that needs a service is in `OMNI_SERVICES` (`lib-sources.php`), with the service's pid file. If the
+service is not running, the type is `unavailable`, and it needs a `<type>Unavailable` string.
+`tests/sources.test.php` checks that all these strings exist.
+
+If a source can fail, let it throw: the index logs it, returns the other sources, and lists the type in `failed`.
+
+Names, descriptions, icons and links come from container templates, VM definitions and plugins, so treat them
+as hostile. The browser sets text only with `.text()`, follows only `http(s)://` links and paths on the server,
+shows only image URLs and plain icon classes as icons, and opens only the Docker terminal. Build URLs with
+`omni_query()`. Do not pass names to a shell.
 
 ### Notes on the webGui
 
@@ -124,23 +183,73 @@ If a source can fail, let it throw: the index logs it and still returns the othe
   Unraid 7 theme variables (white, black, azure and gray all define them). Use no literal colours elsewhere.
 - Names: every class and id is prefixed (`omni-`, `omnisearch-settings-`): Unraid's base styles use plain
   names (`span.warn`, `.error`) that would otherwise apply to ours.
-
+- Defaults live only in `default.cfg`: `parse_plugin_cfg()` merges it under the saved settings.
+- Favorites requests can run in parallel PHP workers, so `omni_fav_update()` holds a lock (in `/var/run`, not the flash drive).
 - POSTs from the page get `csrf_token` added automatically (`$.ajaxPrefilter` in the webGui).
-- Container start/stop/restart reuse Unraid's own `dynamix.docker.manager/include/Events.php`,
+- Container start and stop reuse Unraid's own `dynamix.docker.manager/include/Events.php`,
   which expects the container **ID**.
-- `DockerClient.php` must be loaded at file scope: it sets globals its methods read.
+- `DockerClient.php` and `libvirt_helpers.php` must be loaded at file scope: they set globals their functions read.
+- The page list uses Unraid's own `build_pages()` and `page_enabled()`, with the state that `template.php` loads,
+  so a page's `Cond=` hides it here as in the menu. Some `Cond=` expressions run commands; this is most of the
+  time that `index.php` takes (about 0.75 s), which the browser cache hides.
+- VM actions reuse `dynamix.vm.manager/include/VMajax.php`, as the VMs tab does.
 - `DockerTemplates::getAllInfo()` resolves WebUI URLs (`[IP]`, `[PORT:x]`) and icons like the Docker tab.
+
+### Translations
+
+Omnisearch is ready for translation; it ships in English only.
+
+- `translations/en_US.json` holds all English text, in sections (`searchBox`, `pages`, `containers`, `vms`, `shares`,
+  `disks`, `users`, `favoritesFile`, `settingsPage`, `help`). Code refers to the keys; the settings page keeps its English inline in `_( )_` markers,
+  and `npm test` checks that they match.
+- To add a language, copy `en_US.json` to `<locale>.json` (for example `de_DE.json`) and translate the values.
+  Leave out any key: it shows in English. Keep the `%1`/`%2` placeholders.
+- `build.sh` and `dev-sync.sh` run `tools/build-translations.mjs`. It writes `include/strings.json` (English) and
+  `languages/<locale>/omnisearch.txt` (Unraid's format) into the package, and stops on unknown keys, missing
+  placeholders, or invalid JSON.
+- Unraid reads translations only from `/usr/local/emhttp/languages/<locale>/`, a folder its language packs own.
+  When that language pack is installed, Omnisearch copies its file there on page load and deletes Unraid's
+  cached copy (`omnisearch.dot`) after an update. It never creates the folder.
+- Page titles use the language files of their tab, as in Unraid's menus. A translated page is also found by its English name.
 
 ## Releasing
 
-1. `AUTHOR` and `REPO` at the top of `build.sh` default to this repository (export them to override).
-2. `./build.sh` (version defaults to today, `YYYY.MM.DD`).
-3. Commit `omnisearch.plg` and `archive/omnisearch-<version>.txz`, push to `main`.
-4. Install on any server from Plugins → Install Plugin with
-   `https://raw.githubusercontent.com/<REPO>/main/omnisearch.plg`.
+Releases are built by GitHub Actions (`.github/workflows/release.yml`). On `main`:
+
+1. Add a `## <version>` section to `CHANGELOG.md`. It becomes the change notes in Unraid and on the Release.
+2. Tag and push:
+
+```bash
+git tag 2026.12.11
+git push origin 2026.12.11
+```
+
+The workflow runs the tests, runs `build.sh`, publishes a GitHub
+Release with the package (`omnisearch-<version>.txz`) and `omnisearch.plg`, then commits `omnisearch.plg` to `main`.
+Unraid installs and updates from `https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/omnisearch.plg`;
+the `.plg` downloads the package from the Release and checks its SHA-256.
+
+- Versions are dates, `YYYY.MM.DD`, with a letter for a second release on one day (`2026.12.11a`).
+- The tag must be on `main`. A tag pushed by mistake: delete the tag and the Release before the next try.
+- `build.sh` stops if `CHANGELOG.md` has no section for the version.
+- `./build.sh [version]` builds locally into `archive/` (Node required); `./install-local.sh` builds and installs it on this server.
+- The repository uses SHA-256 object names, so the workflow checks out with `git` instead of `actions/checkout`.
+
+## Community Applications
+
+- `ca_profile.xml` (repository root, required by CA): the profile shown for this repository.
+- `templates/omnisearch.xml`: the plugin's CA listing. It points to `omnisearch.plg` on `main`, so releases need no change here.
+- `images/omnisearch.png`: the icon (256 × 256).
+
+Before submitting at https://ca.unraid.net/submit/new, run its Validate and Scan steps on this repository.
+Do not rename or transfer the repository after it is listed.
 
 ## Roadmap
 
 - Sources: VMs, shares, disks, plugins, FolderView folders, individual settings fields
   (Unraid's GUI Search parses these from `.page` files: see `dynamix.gui.search/include/exec.php`).
 - Cache the page list (it only changes when plugins are installed or updated).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

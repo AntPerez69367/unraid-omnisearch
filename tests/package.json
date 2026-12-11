@@ -1,9 +1,15 @@
 {
   "name": "omnisearch-tests",
   "private": true,
-  "description": "Runs the real omnisearch.js with Unraid's jQuery in jsdom, against a fake server.",
   "scripts": {
-    "test": "node cache.test.js /usr/local/emhttp/webGui/javascript/dynamix.js ../src/usr/local/emhttp/plugins/omnisearch/javascript/omnisearch.js"
+    "test": "node overlay.test.js && node translations.test.js && php favorites.test.php && php sources.test.php",
+    "test:unraid": "php unraid-keys.test.php && php unraid-api.test.php && JQUERY=/usr/local/emhttp/webGui/javascript/dynamix.js node overlay.test.js"
   },
-  "devDependencies": { "jsdom": "^24.0.0" }
+  "devDependencies": {
+    "jquery": "3.7.1",
+    "jsdom": "24.1.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

@@ -3,16 +3,17 @@
 <!ENTITY name      "omnisearch">
 <!ENTITY author    "@AUTHOR@">
 <!ENTITY version   "@VERSION@">
-<!ENTITY md5       "@MD5@">
+<!ENTITY sha256    "@SHA256@">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/@REPO@/main">
 <!ENTITY pluginURL "&gitURL;/&name;.plg">
+<!ENTITY pkgURL    "https://github.com/@REPO@/releases/download/&version;/&name;-&version;.txz">
 <!ENTITY pkg       "/boot/config/plugins/&name;/&name;-&version;.txz">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" icon="search" min="7.0.0">
 
 <CHANGES>
 ###&version;
-- Initial version: global search overlay for containers and webGui pages.
+@CHANGES@
 </CHANGES>
 
 <FILE Run="/bin/bash">
@@ -23,8 +24,8 @@ exit 0
 </FILE>
 
 <FILE Name="&pkg;" Run="upgradepkg --install-new">
-<URL>&gitURL;/archive/&name;-&version;.txz</URL>
-<MD5>&md5;</MD5>
+<URL>&pkgURL;</URL>
+<SHA256>&sha256;</SHA256>
 </FILE>
 
 <FILE Run="/bin/bash">
@@ -37,6 +38,7 @@ echo "&name; &version; installed. Press Ctrl+Space on any webGui page."
 <INLINE>
 removepkg &pkg;
 rm -rf /usr/local/emhttp/plugins/&name; /boot/config/plugins/&name;
+rm -f /usr/local/emhttp/languages/*/&name;.txt /usr/local/emhttp/languages/*/&name;.dot /var/run/&name;-favorites.lock
 </INLINE>
 </FILE>
 
