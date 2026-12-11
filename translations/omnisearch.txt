@@ -1,0 +1,95 @@
+; Omnisearch translations. Copy to languages/<locale>/omnisearch.txt and translate the text after '='.
+
+Search=Search
+Search containers, settings, and pages=Search containers, settings, and pages
+Omnisearch settings=Omnisearch settings
+Select=Select
+Action=Action
+Run=Run
+Move=Move
+Favorites=Favorites
+Recent=Recent
+Clear=Clear
+Add to Favorites=Add to Favorites
+Remove from Favorites=Remove from Favorites
+running=running
+stopped=stopped
+Not found It was removed or renamed=Not found. It was removed or renamed.
+Docker is not running=Docker is not running.
+Wait Omnisearch loads the search list=Wait. Omnisearch loads the search list.
+Omnisearch cannot load the search list Close Omnisearch and open it again=Omnisearch cannot load the search list. Close Omnisearch and open it again.
+Omnisearch cannot update the search list It shows the saved list=Omnisearch cannot update the search list. It shows the saved list.
+Omnisearch cannot update some items It shows the saved items=Omnisearch cannot update some items. It shows the saved items.
+No results=No results.
+Type to search=Type to search.
+Type to search To add a favorite, click the star on a result=Type to search. To add a favorite, click the star on a result.
+%1 Omnisearch starts the container Wait=%1: Omnisearch starts the container. Wait.
+%1 Omnisearch stops the container Wait=%1: Omnisearch stops the container. Wait.
+%1 Omnisearch restarts the container Wait=%1: Omnisearch restarts the container. Wait.
+%1 The start is complete=%1: The start is complete.
+%1 The stop is complete=%1: The stop is complete.
+%1 The restart is complete=%1: The restart is complete.
+%1 The start failed=%1: The start failed.
+%1 The stop failed=%1: The stop failed.
+%1 The restart failed=%1: The restart failed.
+%1 %2=%1: %2
+Unraid sent an unknown response=Unraid sent an unknown response.
+Stop the %1 container=Stop the %1 container?
+Open=Open
+Open WebUI=Open WebUI
+Logs=Logs
+Console=Console
+Start=Start
+Stop=Stop
+Restart=Restart
+Show in Docker tab=Show in Docker tab
+Tab=Tab
+The item is not valid=The item is not valid.
+The action is not valid=The action is not valid.
+You can have a maximum of %1 favorites=You can have a maximum of %1 favorites.
+Omnisearch cannot read the favorites file %1 Repair or delete it=Omnisearch cannot read the favorites file %1. Repair or delete it.
+Omnisearch cannot lock the favorites file=Omnisearch cannot lock the favorites file.
+Omnisearch cannot save the favorites=Omnisearch cannot save the favorites.
+Keyboard shortcut=Keyboard shortcut
+Click to change the shortcut=Click to change the shortcut
+Display order=Display order
+Default=Default
+Apply=Apply
+Done=Done
+= 
+Hide=Hide
+Show=Show
+Move up=Move up
+Move down=Move down
+The Omnisearch script did not load Reload the page=The Omnisearch script did not load. Reload the page.
+Ctrl + K opens the Unraid GUI Search Omnisearch replaces it=Ctrl + K opens the Unraid GUI Search. Omnisearch replaces it.
+Cmd + K opens the Unraid GUI Search on a Mac Omnisearch replaces it=Cmd + K opens the Unraid GUI Search on a Mac. Omnisearch replaces it.
+Some Windows and Linux computers use Ctrl + Space to change the keyboard language If Omnisearch does not open, select a different shortcut=Some Windows and Linux computers use Ctrl + Space to change the keyboard language. If Omnisearch does not open, select a different shortcut.
+On a Mac, Cmd + Space opens Spotlight The browser does not get this shortcut Select a different shortcut=On a Mac, Cmd + Space opens Spotlight. The browser does not get this shortcut. Select a different shortcut.
+This shortcut replaces Find in the browser=This shortcut replaces Find in the browser.
+This shortcut replaces the address bar shortcut in the browser=This shortcut replaces the address bar shortcut in the browser.
+This shortcut replaces Reload in the browser=This shortcut replaces Reload in the browser.
+This shortcut replaces Print in the browser=This shortcut replaces Print in the browser.
+This shortcut replaces Save in the browser=This shortcut replaces Save in the browser.
+The browser keeps this shortcut Select a different shortcut=The browser keeps this shortcut. Select a different shortcut.
+Add Ctrl, Alt, or CmdWin If you do not, the shortcut opens Omnisearch when you type=Add Ctrl, Alt, or Cmd/Win. If you do not, the shortcut opens Omnisearch when you type.
+Push the new keys Push Esc to stop=Push the new keys. Push Esc to stop.
+
+:omnisearch_settings_hotkey_plug:
+<p>To change the shortcut, click it. Then push the new keys, for example <strong>Alt + Space</strong> or <strong>Ctrl + /</strong>.
+To stop without a change, push <strong>Esc</strong>.</p>
+<p>Use Ctrl, Alt, or Cmd/Win in the shortcut. You can use the function keys F1 to F12 alone.</p>
+<p>The shortcut uses the position of the key, not the letter on the key. It operates the same on all keyboard layouts.</p>
+<p>The browser or the operating system keeps some shortcuts. This page does not let you use these shortcuts.
+It shows a warning if a shortcut replaces a different function.</p>
+<p><strong>Default</strong> sets all settings on this page to their default values. To save the change, click <strong>Apply</strong>.</p>
+:end
+
+:omnisearch_settings_order_plug:
+<p>Sets the lists that show when the search box is empty, and their order.</p>
+<p>To show or hide a list, click its eye. To move a list, click its up or down arrow.
+A list that you hide keeps its position.</p>
+<p>If you push Enter in an empty search box, Omnisearch opens the first item of the top list.</p>
+<p><strong>Favorites</strong>: if you hide this list, Omnisearch also removes the stars. Omnisearch keeps your favorites.</p>
+<p><strong>Recent</strong>: the last 5 items that you opened. If you hide this list, Omnisearch does not record the items that you open.</p>
+:end

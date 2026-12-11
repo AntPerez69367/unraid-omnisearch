@@ -3,13 +3,14 @@
   const cfg = window.omnisearchConfig || {};
   const MAX_RESULTS = 12;
   const DOCKER_EVENTS = '/plugins/dynamix.docker.manager/include/Events.php';
-  const SETTINGS_URL = '/Settings/OmnisearchSettings';
+  const SETTINGS_URL = '/Settings/Omnisearch';
   const FAVORITES_URL = '/plugins/omnisearch/include/favorites.php';
   // localStorage, not the flash drive: this changes on every use and would wear the flash.
   const RECENT_KEY = 'omnisearch.recent', RECENT_KEEP = 20, RECENT_SHOW = 5;
   const SHOW_FAV = cfg.favorites !== false, SHOW_RECENT = cfg.recent !== false;
   const LIST_ORDER = cfg.order;
-  const VERB = { start: 'starts', stop: 'stops', restart: 'restarts' };
+  const STRINGS = cfg.strings || {};
+  const t = (key, ...args) => (STRINGS[key] || key).replace(/%(\d)/g, (m, n) => args[n - 1] ?? m);
 
   let items = [], byId = {}, favorites = [], unavailable = [], loading = null;
   let isOpenNow = false;   // not $overlay.is(':visible'): that depends on layout
@@ -72,10 +73,10 @@
   function loadIndex(after) {
     if (loading && after) return loading.then(() => loadIndex());
     if (loading) {
-      if (!items.length) setStatus('Wait. Omnisearch loads the search list.', true);
+      if (!items.length) setStatus(t('loading'), true);
       return loading;
     }
-    if (!items.length) setStatus('Wait. Omnisearch loads the search list.', true);
+    if (!items.length) setStatus(t('loading'), true);
     loading = $.getJSON(cfg.index).then(data => {
       const before = JSON.stringify([items, favorites, unavailable]);
       const failed = data.failed || [];
@@ -85,13 +86,12 @@
       setIndex((data.items || []).concat(kept), favs, data.unavailable || []);
       writeCache();
       if (data.favoritesError) setStatus(data.favoritesError);
-      else if (failed.length) setStatus('Omnisearch cannot update some items. It shows the saved items.');
+      else if (failed.length) setStatus(t('sourceFailed'));
       else if (statusTransient) setStatus('');
       return JSON.stringify([items, favorites, unavailable]) !== before;
     }, xhr => {
       console.warn('omnisearch: index request failed', xhr.status, xhr.responseText);
-      setStatus(items.length ? 'Omnisearch cannot update the search list. It shows the saved list.'
-                             : 'Omnisearch cannot load the search list. Close Omnisearch and open it again.');
+      setStatus(t(items.length ? 'refreshFailed' : 'loadFailed'));
       return false;
     }).always(() => { loading = null; });
     return loading;
@@ -125,7 +125,7 @@
     query = query.trim();
     if (!query) return [];
     return items
-      .map(it => ({ it, s: Math.max(score(query, it.title), score(query, it.subtitle || '') * 0.5) }))
+      .map(it => ({ it, s: Math.max(score(query, it.title), score(query, it.en || '') * 0.9, score(query, it.subtitle || '') * 0.5) }))
       .filter(r => r.s > 0)
       .sort((a, b) => (b.s + (TYPE_BOOST[b.it.type] || 0)) - (a.s + (TYPE_BOOST[a.it.type] || 0)))
       .slice(0, MAX_RESULTS)
@@ -136,7 +136,7 @@
   function favoriteItems() {
     return favorites.map(id => byId[id] || {
       type: 'missing', id, title: id.slice(id.indexOf(':') + 1), icon: 'fa-question-circle-o',
-      subtitle: unavailable.includes(id.slice(0, id.indexOf(':'))) ? 'Docker is not running.' : 'Not found. It was removed or renamed.', actions: [],
+      subtitle: unavailable.includes(id.slice(0, id.indexOf(':'))) ? t('dockerStopped') : t('missing'), actions: [],
     });
   }
   function actionsFor(it) { return it.type === 'missing' ? [] : it.actions; }
@@ -146,7 +146,7 @@
   function changeFavorite(action, it, extra, newList) {
     favorites = newList; favWrites++;
     writeCache(); rerender();
-    const fail = error => { favFailed = true; setStatus(error || 'Omnisearch cannot save the favorites.'); };
+    const fail = error => { favFailed = true; setStatus(error || t('favSaveFailed')); };
     return $.post(FAVORITES_URL, Object.assign({ action, id: it.id }, extra || {})).then(res => {
       const r = parseJSON(res);
       if (!Array.isArray(r.favorites)) fail(r.error);
@@ -185,14 +185,14 @@
   }
 
   function dockerEvent(action, it) {
-    setStatus(`${it.title}: Omnisearch ${VERB[action]} the container. Wait.`, true);
+    setStatus(t(action + 'Wait', it.title), true);
     return $.post(DOCKER_EVENTS, { action, container: it.cid }).then(res => {
       // Events.php answers {success: true}, or an error message in either success or error.
       const r = parseJSON(res);
-      setStatus(r.success === true ? `${it.title}: The ${action} is complete.`
-        : `${it.title}: ${r.error || r.success || 'Unraid sent an unknown response.'}`);
+      setStatus(r.success === true ? t(action + 'Done', it.title)
+        : t('dockerMessage', it.title, r.error || r.success || t('unknownResponse')));
       return loadIndex(true).then(() => rerender());
-    }, () => setStatus(`${it.title}: The ${action} failed.`));
+    }, () => setStatus(t(action + 'Failed', it.title)));
   }
   function run(it, actionId) {
     addRecent(it);
@@ -204,21 +204,21 @@
       case 'console': close(); openTerminal('docker', it.title, it.shell || 'sh'); break;
       case 'start': case 'restart': dockerEvent(actionId, it); break;
       case 'stop':
-        if (confirm(`Stop the ${it.title} container?`)) dockerEvent('stop', it);
+        if (confirm(t('stopConfirm', it.title))) dockerEvent('stop', it);
         break;
     }
   }
 
   function build() {
-    $overlay = $('<div id="omnisearch" role="dialog" aria-label="Search">').hide();
+    $overlay = $('<div id="omnisearch" role="dialog">').attr('aria-label', t('search')).hide();
     const $box = $('<div class="omni-box">').appendTo($overlay);
-    $input = $('<input class="omni-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search containers, settings, and pages">').appendTo($box);
+    $input = $('<input class="omni-input" type="text" autocomplete="off" spellcheck="false">').attr('placeholder', t('placeholder')).appendTo($box);
     $list = $('<ul class="omni-results" role="listbox">').appendTo($box);
     $status = $('<div class="omni-status">').appendTo($box);
     const $footer = $('<div class="omni-hint">').appendTo($box);
     const $keys = $('<span class="omni-keys">').appendTo($footer);
-    [[['↑', '↓'], 'Select'], [['←', '→'], 'Action'], [['Enter'], 'Run']].forEach(([keys, label]) => $keys.append(keyHint(keys, label)));
-    $('<a class="omni-settings" title="Omnisearch settings" aria-label="Omnisearch settings">')
+    [[['↑', '↓'], t('hintSelect')], [['←', '→'], t('hintAction')], [['Enter'], t('hintRun')]].forEach(([keys, label]) => $keys.append(keyHint(keys, label)));
+    $('<a class="omni-settings">').attr({ title: t('settings'), 'aria-label': t('settings') })
       .attr('href', SETTINGS_URL).append('<i class="fa fa-cog"></i>')
       .on('mousedown', e => e.preventDefault())               // keep focus in the search box
       .on('click', () => close())
@@ -251,8 +251,8 @@
   function emptyGroups() {
     const fav = SHOW_FAV ? favoriteItems() : [], rec = SHOW_RECENT ? recentItems() : [];
     const byList = {
-      favorites: fav.length && { head: heading('Favorites', fav.length > 1 ? keyHint(['Alt', '↑', '↓'], 'Move') : null), items: fav },
-      recent: rec.length && { head: heading('Recent', $('<a class="omni-clear" href="#">').text('Clear')
+      favorites: fav.length && { head: heading(t('favorites'), fav.length > 1 ? keyHint(['Alt', '↑', '↓'], t('hintMove')) : null), items: fav },
+      recent: rec.length && { head: heading(t('recent'), $('<a class="omni-clear" href="#">').text(t('clear'))
         .on('mousedown', e => { e.preventDefault(); saveRecent([]); render($input.val()); })), items: rec },
     };
     return LIST_ORDER.map(name => byList[name]).filter(Boolean);
@@ -269,9 +269,9 @@
       .append($('<span class="omni-title">').text(it.title))
       .append($('<span class="omni-sub">').text(it.subtitle || ''));
     $li.append($icon, $text);
-    if (it.state) $li.append($('<span class="omni-state">').addClass('omni-state-' + it.state).text(it.state));
+    if (it.state) $li.append($('<span class="omni-state">').addClass('omni-state-' + it.state).text(t(it.state)));
     if (SHOW_FAV) $('<button type="button" class="omni-star">').toggleClass('omni-star-on', fav)
-      .attr({ title: fav ? 'Remove from Favorites' : 'Add to Favorites', 'aria-label': fav ? 'Remove from Favorites' : 'Add to Favorites' })
+      .attr({ title: t(fav ? 'favRemove' : 'favAdd'), 'aria-label': t(fav ? 'favRemove' : 'favAdd') })
       .append($('<i class="fa">').addClass(fav ? 'fa-star' : 'fa-star-o'))
       .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); toggleFavorite(it); })
       .appendTo($li);
@@ -299,10 +299,12 @@
       if (g.head && g.items.length) $list.append(g.head);
       g.items.forEach(it => $list.append(row(it, n++)));
     });
-    if (!empty && !results.length && !loading) setStatus('No results.', true);
-    else if (empty && !results.length && !loading && (statusTransient || !$status.text()))
-      setStatus(SHOW_FAV ? 'Type to search. To add a favorite, click the star on a result.' : 'Type to search.', true);
-    else if (!loading && statusTransient) setStatus('');
+    const waiting = loading && !items.length;
+    if (waiting) return;
+    if (!empty && !results.length) setStatus(t('noResults'), true);
+    else if (empty && !results.length && (statusTransient || !$status.text()))
+      setStatus(t(SHOW_FAV ? 'typeToSearchFav' : 'typeToSearch'), true);
+    else if (statusTransient) setStatus('');
   }
 
   function onKey(e) {

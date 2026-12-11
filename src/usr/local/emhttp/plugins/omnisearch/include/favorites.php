@@ -1,5 +1,8 @@
 <?php
 // CSRF: the webGui adds csrf_token to every POST and local_prepend.php checks it.
+$docroot ??= ($_SERVER['DOCUMENT_ROOT'] ?: '/usr/local/emhttp');
+$_SERVER['REQUEST_URI'] = 'omnisearch';   // Translations.php loads languages/<locale>/omnisearch.txt
+require_once "$docroot/webGui/include/Translations.php";
 require_once __DIR__ . '/lib-favorites.php';
 header('Content-Type: application/json');
 

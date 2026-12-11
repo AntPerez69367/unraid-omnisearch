@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 DEST=/usr/local/emhttp/plugins/omnisearch
 if [[ "${1:-}" == remove ]]; then rm -rf "$DEST"; echo "Removed $DEST"; exit 0; fi
-mkdir -p "$DEST"
+rm -rf "$DEST"; mkdir -p "$DEST"
 cp -r src/usr/local/emhttp/plugins/omnisearch/. "$DEST/"
 chown -R root:root "$DEST"; find "$DEST" -type d -exec chmod 755 {} +; find "$DEST" -type f -exec chmod 644 {} +
 echo "Synced to $DEST. Reload the webGui and press Ctrl+Space."

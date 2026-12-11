@@ -62,8 +62,8 @@ short sentences, active voice, one instruction in each sentence, approved words 
 
 ```
 src/usr/local/emhttp/plugins/omnisearch/   what gets installed
-  Omnisearch.page        Menu="Buttons": included on every webGui page; loads the JS/CSS
-  OmnisearchSettings.page   Settings → User Utilities → Omnisearch (shortcut recorder)
+  OmnisearchButton.page  Menu="Buttons": included on every webGui page; loads the JS/CSS
+  Omnisearch.page        Settings → User Utilities → Omnisearch (/Settings/Omnisearch)
   default.cfg            default settings (overridden by /boot/config/plugins/omnisearch/omnisearch.cfg)
   include/index.php      builds the search list as JSON (one function per source), plus the favorites
   include/favorites.php  POST add / remove / move a favorite
@@ -136,6 +136,17 @@ If a source can fail, let it throw: the index logs it, returns the other sources
   which expects the container **ID**.
 - `DockerClient.php` must be loaded at file scope: it sets globals its methods read.
 - `DockerTemplates::getAllInfo()` resolves WebUI URLs (`[IP]`, `[PORT:x]`) and icons like the Docker tab.
+
+### Translations
+
+Omnisearch is ready for translation; it ships in English only.
+
+- English text lives in `include/strings.json` (search box and server messages) and in `_( )_` markers in `Omnisearch.page` (settings).
+- Unraid looks translations up in `languages/<locale>/omnisearch.txt`, keyed by the English text without punctuation.
+  The settings page loads that file through its URL (`/Settings/Omnisearch`); the search box and the endpoints load it explicitly.
+- Page titles use the language files of their tab, as in Unraid's menus. A translated page is also found by its English name.
+- `translations/omnisearch.txt` is the template for translators. After a text change, run `php tools/translation-template.php`;
+  `npm test` fails while the template is out of date.
 
 ## Releasing
 

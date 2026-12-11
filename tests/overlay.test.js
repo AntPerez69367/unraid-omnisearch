@@ -4,7 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
 const JQ = process.env.JQUERY || require.resolve('jquery/dist/jquery.js');
-const OMNI = path.join(__dirname, '../src/usr/local/emhttp/plugins/omnisearch/javascript/omnisearch.js');
+const PLUGIN = path.join(__dirname, '../src/usr/local/emhttp/plugins/omnisearch');
+const OMNI = path.join(PLUGIN, 'javascript/omnisearch.js');
+const STRINGS = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'include/strings.json'), 'utf8'));
 
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { cond ? pass++ : fail++; console.log((cond ? 'PASS ' : 'FAIL ') + msg); };
@@ -26,7 +28,7 @@ function boot({ cache, recent, cfg = {} } = {}) {
   $.post = (url, data) => { const d = $.Deferred(); server.posts.push({ url, data, d }); return d.promise(); };
   w.opened = []; w.open = url => w.opened.push(url);
   w.confirmAnswer = true; w.confirm = () => w.confirmAnswer;
-  w.omnisearchConfig = Object.assign({ hotkey: 'ctrl+space', index: '/idx', favorites: true, recent: true, order: ['favorites', 'recent'] }, cfg);
+  w.omnisearchConfig = Object.assign({ hotkey: 'ctrl+space', index: '/idx', favorites: true, recent: true, order: ['favorites', 'recent'], strings: STRINGS }, cfg);
   w.eval(fs.readFileSync(OMNI, 'utf8'));
   const q = sel => w.document.querySelector(sel);
   const t = {
@@ -296,6 +298,34 @@ test('ArrowRight on a row without actions keeps a valid action', async () => {
   await t.answer(t.server.index[0], index(['container:plex']));
   t.key('Enter');
   eq(t.w.opened, ['http://p'], 'Enter runs the first action once the item is back');
+});
+
+/* translation */
+
+test('translated strings are used, with placeholders filled', async () => {
+  const strings = Object.assign({}, STRINGS, { noResults: 'Keine Ergebnisse.', stopConfirm: 'Container %1 stoppen?', favorites: 'Favoriten' });
+  const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] }, cfg: { strings } });
+  t.w.omnisearch.open();
+  eq(t.w.document.querySelector('#omnisearch .omni-section span').textContent, 'Favoriten', 'heading');
+  t.type('zzzz');
+  eq(t.status(), 'Keine Ergebnisse.', 'status');
+  let asked; t.w.confirm = q => { asked = q; return false; };
+  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  eq(asked, 'Container plex stoppen?', 'confirm with placeholder');
+});
+
+test('a translated page title is also found by its English name', async () => {
+  const t = boot({ cache: { items: [item('page:Shares', 'Freigaben', { en: 'Shares' })], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('shares');
+  eq(t.titles(), ['Freigaben'], 'found');
+});
+
+test('every string key the script uses exists in strings.json', async () => {
+  const src = fs.readFileSync(OMNI, 'utf8');
+  const used = [...src.matchAll(/\bt\('([A-Za-z]+)'/g)].map(m => m[1])
+    .concat(...['start', 'stop', 'restart'].map(a => [a + 'Wait', a + 'Done', a + 'Failed']), 'running', 'stopped');
+  eq(used.filter(k => !(k in STRINGS)), [], 'missing keys');
 });
 
 (async () => {
