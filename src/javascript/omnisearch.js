@@ -308,7 +308,9 @@
           .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); run(it, a); })));
       $text.append($acts);
     }
-    return $li.on('mousedown', e => { e.preventDefault(); if (acts.length) run(it, acts[0]); });
+    // mousemove, not mouseenter: a list redrawn under a still pointer must not take the keyboard selection.
+    return $li.on('mousemove', () => { if (selected !== i) { selected = i; actionSel = 0; render($input.val()); } })
+      .on('mousedown', e => { e.preventDefault(); if (acts.length) run(it, acts[0]); });
   }
 
   function render(query) {

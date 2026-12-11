@@ -397,6 +397,18 @@ test('recent: records opened items, leaves out favorites, Clear empties it', asy
   eq(t.titles(), ['SMB'], 'cleared');
 });
 
+test('the pointer selects a row, which shows its actions', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] }, recent: ['container:plex'] });
+  t.w.omnisearch.open();
+  eq(t.titles(), ['SMB', 'plex'], 'favorite, then recent');
+  const rows = () => t.w.document.querySelectorAll('#omnisearch .omni-item');
+  rows()[1].dispatchEvent(new t.w.MouseEvent('mousemove', { bubbles: true }));
+  eq(t.selected(), 'plex', 'selected');
+  const logs = [...rows()[1].querySelectorAll('.omni-action')].find(b => b.textContent === 'Logs');
+  logs.dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
+  eq(t.w.terminals, [['docker', 'plex', '.log']], 'the clicked action runs');
+});
+
 test('recent: a hidden list records nothing', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] }, cfg: { recent: false } });
   t.w.omnisearch.open();
