@@ -9,7 +9,7 @@
 <!ENTITY pkgURL    "https://github.com/@REPO@/releases/download/&version;/&name;-&version;.txz">
 <!ENTITY pkg       "/boot/config/plugins/&name;/&name;-&version;.txz">
 ]>
-<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" icon="search" min="7.0.0">
+<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" support="https://github.com/@REPO@/issues" icon="search" min="7.0.0">
 
 <CHANGES>
 ###&version;
