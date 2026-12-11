@@ -2,7 +2,7 @@
 
 A Spotlight-style search for the Unraid webGui. Push **Ctrl+Space** on a webGui page.
 The page becomes dark and a search box opens. Type to find a container or a page.
-You can also start, stop, or restart a container from the search box.
+You can also start or stop a container or a VM from the search box.
 
 Unraid 7.0 or later is necessary.
 
@@ -20,8 +20,8 @@ Omnisearch finds:
 
 | Item | Actions |
 |---|---|
-| Docker containers | Open WebUI, Logs, Console, Start, Stop, Restart, Show in Docker tab |
-| VMs | Console, Start, Start with console, Stop, Restart, Pause, Resume, Force stop, Edit, Show in VMs tab |
+| Docker containers | Open WebUI, Logs, Console, Start, Stop |
+| VMs | Console, Start, Start with console, Stop, Force stop, Resume (a paused VM), Edit |
 | User shares | Open (share settings), Browse |
 | Array disks, pools and the boot device | Open (device page), Browse |
 | Users | Open (Edit User) |
@@ -154,7 +154,7 @@ An action does one of these, so a new source needs no change in `omnisearch.js`:
 |---|---|
 | `url` (or none: the item's `url`) | Opens the link. `newTab: true` opens it in a new tab. |
 | `terminal` | Opens Unraid's terminal: `['docker', name, '.log' or shell]` |
-| `docker` | Sends `start`, `stop` or `restart` to Unraid's `Events.php`, with the item's `cid` |
+| `docker` | Sends `start` or `stop` to Unraid's `Events.php`, with the item's `cid` |
 | `vm` | Sends a command (`domain-start`, ...) to Unraid's `VMajax.php`, with the item's `uuid` |
 
 `confirm`: a string key; Omnisearch asks before it runs the action. `docker` and `vm` actions show the strings
@@ -177,7 +177,7 @@ shows only image URLs and plain icon classes as icons, and opens only the Docker
 - Defaults live only in `default.cfg`: `parse_plugin_cfg()` merges it under the saved settings.
 - Favorites requests can run in parallel PHP workers, so `omni_fav_update()` holds a lock (in `/var/run`, not the flash drive).
 - POSTs from the page get `csrf_token` added automatically (`$.ajaxPrefilter` in the webGui).
-- Container start/stop/restart reuse Unraid's own `dynamix.docker.manager/include/Events.php`,
+- Container start and stop reuse Unraid's own `dynamix.docker.manager/include/Events.php`,
   which expects the container **ID**.
 - `DockerClient.php` and `libvirt_helpers.php` must be loaded at file scope: they set globals their functions read.
 - The page list uses Unraid's own `build_pages()` and `page_enabled()`, with the state that `template.php` loads,

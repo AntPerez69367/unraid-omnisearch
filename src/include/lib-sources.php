@@ -101,10 +101,8 @@ function omni_containers(array $containers, array $info): array {
     $actions[] = omni_action('logs', 'logs', ['terminal' => ['docker', $name, '.log']]);
     if ($running) array_push($actions,
       omni_action('console', 'console', ['terminal' => ['docker', $name, $shell]]),
-      omni_action('restart', 'restart', ['docker' => 'restart']),
       omni_action('stop', 'stop', ['docker' => 'stop', 'confirm' => 'stopConfirm']));
     else $actions[] = omni_action('start', 'start', ['docker' => 'start']);
-    $actions[] = omni_action('docker', 'showDocker', ['url' => '/Docker']);
     $items[] = [
       'type' => 'container', 'id' => "container:$name", 'title' => $name,
       'subtitle' => $ct['Image'], 'icon' => $i['icon'] ?? '', 'url' => $url,
@@ -126,8 +124,6 @@ function omni_vms(array $vms, string $vmsUrl): array {
       if ($vm['console'] !== '') $actions[] = omni_action('vmConsole', 'console', ['url' => $vm['console'], 'newTab' => true]);
       array_push($actions,
         $vmAction('vmStop', 'stop', 'domain-stop', ['confirm' => 'vmStopConfirm']),
-        $vmAction('vmRestart', 'restart', 'domain-restart'),
-        $vmAction('vmPause', 'pause', 'domain-pause'),
         $vmAction('vmForceStop', 'forceStop', 'domain-destroy', ['confirm' => 'vmForceStopConfirm']));
     } elseif (in_array($state, ['paused', 'pmsuspended', 'unknown'], true)) {
       array_push($actions,
@@ -137,9 +133,7 @@ function omni_vms(array $vms, string $vmsUrl): array {
       $actions[] = $vmAction('vmStart', 'start', 'domain-start');
       if ($vm['console'] !== '') $actions[] = $vmAction('vmStartConsole', 'startConsole', 'domain-start-console', ['msg' => 'vmStart']);
     }
-    array_push($actions,
-      omni_action('vmEdit', 'edit', ['url' => "$vmsUrl/UpdateVM?uuid=" . omni_query($vm['uuid'])]),
-      omni_action('vms', 'showVms', ['url' => $vmsUrl]));
+    $actions[] = omni_action('vmEdit', 'edit', ['url' => "$vmsUrl/UpdateVM?uuid=" . omni_query($vm['uuid'])]);
     $items[] = [
       'type' => 'vm', 'id' => "vm:{$vm['name']}", 'title' => $vm['name'],
       'subtitle' => $vm['description'] !== '' ? $vm['description'] : omni_t('vm'), 'icon' => $vm['icon'],

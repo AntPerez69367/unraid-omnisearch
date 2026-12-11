@@ -40,8 +40,8 @@ echo "# containers\n";
 $cts = omni_containers(
   [['Name' => 'plex', 'Running' => true, 'Image' => 'plexinc/pms', 'Id' => 'abc'], ['Name' => 'old', 'Running' => false, 'Image' => 'x', 'Id' => 'def']],
   ['plex' => ['url' => 'http://tower:32400/web', 'icon' => '/icons/plex.png', 'shell' => 'bash'], 'old' => ['url' => 'javascript:alert(1)']]);
-eq($ids($cts[0]), ['webui', 'logs', 'console', 'restart', 'stop', 'docker'], 'running container actions');
-eq($ids($cts[1]), ['logs', 'start', 'docker'], 'stopped container actions');
+eq($ids($cts[0]), ['webui', 'logs', 'console', 'stop'], 'running container actions');
+eq($ids($cts[1]), ['logs', 'start'], 'stopped container actions');
 eq($act($cts[0], 'console')['terminal'], ['docker', 'plex', 'bash'], 'console opens a terminal with the shell');
 eq([$act($cts[0], 'stop')['docker'], $act($cts[0], 'stop')['confirm']], ['stop', 'stopConfirm'], 'stop asks first');
 eq($cts[1]['url'], '', 'a WebUI that is not http(s) is dropped');
@@ -53,8 +53,8 @@ echo "# VMs\n";
 $vm = fn($name, $state, $console = '') => ['name' => $name, 'uuid' => "uuid-$name", 'state' => $state, 'icon' => 'fa-windows', 'description' => '', 'console' => $console];
 $vms = omni_vms([$vm('Win 11 (Gaming)', 'running', '/vnc.html?v=1&path=/wsproxy/5700/'), $vm('arch', 'shutoff', 'available'),
                  $vm('paused', 'paused'), $vm('asleep', 'pmsuspended'), $vm('headless', 'running')], '/VMs');
-eq($ids($vms[0]), ['vmConsole', 'vmStop', 'vmRestart', 'vmPause', 'vmForceStop', 'vmEdit', 'vms'], 'running VM actions');
-eq($ids($vms[1]), ['vmStart', 'vmStartConsole', 'vmEdit', 'vms'], 'stopped VM actions');
+eq($ids($vms[0]), ['vmConsole', 'vmStop', 'vmForceStop', 'vmEdit'], 'running VM actions');
+eq($ids($vms[1]), ['vmStart', 'vmStartConsole', 'vmEdit'], 'stopped VM actions');
 eq(array_column($vms[2]['actions'], 'vm'), ['domain-resume', 'domain-destroy'], 'paused VM: resume');
 eq($act($vms[3], 'vmResume')['vm'], 'domain-pmwakeup', 'hibernated VM: wake up');
 eq($ids($vms[4])[0], 'vmStop', 'no web console: no console action');

@@ -51,7 +51,7 @@ function boot({ cache, recent, cfg = {} } = {}) {
 }
 const item = (id, title, extra = {}) => Object.assign({ type: id.split(':')[0], id, title, subtitle: '', icon: 'fa-file-o', url: '/x', actions: [{ id: 'open', label: 'Open' }] }, extra);
 const CT_ACTIONS = [{ id: 'webui', label: 'Open WebUI', url: 'http://p', newTab: true }, { id: 'logs', label: 'Logs', terminal: ['docker', 'plex', '.log'] },
-                    { id: 'restart', label: 'Restart', docker: 'restart' }, { id: 'stop', label: 'Stop', docker: 'stop', confirm: 'stopConfirm' }];
+                    { id: 'stop', label: 'Stop', docker: 'stop', confirm: 'stopConfirm' }];
 const VM = (state, actions) => item('vm:Win 11', 'Win 11', { state, uuid: 'u-1', actions });
 const VM_RUNNING = VM('running', [{ id: 'vmConsole', label: 'Console', url: '/vnc.html', newTab: true },
   { id: 'vmStop', label: 'Stop', vm: 'domain-stop', confirm: 'vmStopConfirm' }, { id: 'vmForceStop', label: 'Force stop', vm: 'domain-destroy', confirm: 'vmForceStopConfirm' }]);
@@ -286,20 +286,20 @@ test('hotkey: parse, format, record and trigger', async () => {
   ok(t.w.document.getElementById('omnisearch').style.display === 'none', 'pressed again closes');
 });
 
-test('container actions: restart posts the container id and refreshes; stop asks first', async () => {
+test('container actions: stop asks first, posts the container id and refreshes', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   t.w.omnisearch.open();
   t.type('plex');
+  t.w.confirmAnswer = false;
   t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
-  eq(t.server.posts[0].data, { action: 'restart', container: 'abc123' }, 'restart request');
+  ok(t.server.posts.length === 0, 'stop not sent without confirmation');
+  t.w.confirmAnswer = true;
+  t.key('Enter');
+  eq(t.server.posts[0].data, { action: 'stop', container: 'abc123' }, 'stop request');
   await t.answer(t.server.posts[0].d, { success: true });
-  eq(t.status(), 'plex: The restart is complete.', 'status');
+  eq(t.status(), 'plex: The stop is complete.', 'status');
   await t.answer(t.server.index[0], index([]));
   ok(t.server.index.length === 2, 'a new refresh after the action, not the one from before it');
-  await t.answer(t.server.index[1], index([]));
-  t.w.confirmAnswer = false;
-  t.key('ArrowRight'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
-  ok(t.server.posts.length === 1, 'stop not sent without confirmation');
 });
 
 test('container actions: a failed request says so', async () => {
@@ -409,6 +409,14 @@ test('recent: records opened items, leaves out favorites, Clear empties it', asy
   eq(t.titles(), ['SMB'], 'cleared');
 });
 
+test('the selected row shows its actions in place of the subtitle, with the subtitle as a tooltip', async () => {
+  const t = boot({ cache: { items: [item('container:a', 'a', { subtitle: 'img-a', actions: CT_ACTIONS }), item('container:b', 'b', { subtitle: 'img-b', actions: CT_ACTIONS })], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('a');
+  const row = t.w.document.querySelector('#omnisearch .omni-item.omni-selected');
+  ok(row.querySelector('.omni-actions') && !row.querySelector('.omni-sub') && row.getAttribute('title') === 'img-a', 'selected row');
+});
+
 test('the pointer selects a row, which shows its actions', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] }, recent: ['container:plex'] });
   t.w.omnisearch.open();
@@ -484,7 +492,7 @@ test('translated strings are used, with placeholders filled', async () => {
   t.type('zzzz');
   eq(t.status(), 'Keine Ergebnisse.', 'status');
   let asked; t.w.confirm = q => { asked = q; return false; };
-  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
   eq(asked, 'Container plex stoppen?', 'confirm with placeholder');
 });
 

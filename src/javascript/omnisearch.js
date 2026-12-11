@@ -295,9 +295,10 @@
     const iconClass = safeIconClass(it.icon), image = !iconClass && safeImage(it.icon);
     if (iconClass) $icon.append($('<i>').addClass(iconClass.startsWith('fa-') ? 'fa ' + iconClass : iconClass));
     else if (image) $icon.append($('<img alt="">').attr('src', image));
-    const $text = $('<span class="omni-text">')
-      .append($('<span class="omni-title">').text(it.title))
-      .append($('<span class="omni-sub">').text(it.subtitle || ''));
+    const $text = $('<span class="omni-text">').append($('<span class="omni-title">').text(it.title));
+    const showActs = i === selected && acts.length > 1;
+    if (showActs) $li.attr('title', it.subtitle || '');
+    else $text.append($('<span class="omni-sub">').text(it.subtitle || ''));
     $li.append($icon, $text);
     if (it.state) $li.append($('<span class="omni-state">').addClass('omni-state-' + it.state).text(t(it.state)));
     if (SHOW_FAV) $('<button type="button" class="omni-star">').toggleClass('omni-star-on', fav)
@@ -305,7 +306,8 @@
       .append($('<i class="fa">').addClass(fav ? 'fa-star' : 'fa-star-o'))
       .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); toggleFavorite(it); })
       .appendTo($li);
-    if (i === selected && acts.length > 1) {
+    // The actions take the place of the subtitle, so a row keeps its height when the selection moves.
+    if (showActs) {
       const $acts = $('<span class="omni-actions">');
       acts.forEach((a, ai) => $acts.append(
         $('<button type="button" class="omni-action">').text(a.label).toggleClass('omni-active', ai === actionSel)
@@ -331,6 +333,8 @@
       if (g.head && g.items.length) $list.append(g.head);
       g.items.forEach(it => $list.append(row(it, n++)));
     });
+    const active = $list.find('.omni-action.omni-active')[0];
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const waiting = loading && !items.length;
     if (waiting) return;
     const none = !results.length, canReplaceStatus = statusTransient || !$status.text();
