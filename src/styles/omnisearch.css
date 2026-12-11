@@ -187,7 +187,7 @@
 
 /* Confirm: the row turns into its question. The title slides out to the left, the icon turns into the
    cancel ×, the question sweeps in from the right, then the action's button. */
-#omni-overlay .omni-item.omni-asking { position: relative; overflow: hidden; cursor: default; border-left-color: var(--omni-danger); }
+#omni-overlay .omni-item.omni-asking { position: relative; overflow: hidden; cursor: default; }
 #omni-overlay .omni-ask-cancel, #omni-overlay .omni-ask-yes {
   flex: none; margin: 0; min-width: 0; font: inherit; cursor: pointer; text-transform: none; letter-spacing: normal;
 }
@@ -196,22 +196,22 @@
   color: var(--omni-muted); background: transparent; border: 1px solid var(--omni-border); border-radius: 50%;
 }
 #omni-overlay .omni-ask-cancel:hover { color: var(--omni-text); background: var(--omni-surface); }
+/* As the selected action button: theme text colour, no accent colour. */
 #omni-overlay .omni-ask-yes {
-  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-weight: 600;
-  color: var(--omni-surface); background: var(--omni-danger); border: 1px solid var(--omni-danger); border-radius: 6px;
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; font-size: 0.9em;
+  color: var(--omni-surface); background: var(--omni-text); border: 1px solid var(--omni-text); border-radius: 6px;
 }
-#omni-overlay .omni-ask-yes:hover { filter: brightness(1.1); }
-#omni-overlay .omni-ask-yes .omni-kbd { color: var(--omni-danger); }
+#omni-overlay .omni-ask-yes:hover { background: var(--omni-strong); border-color: var(--omni-strong); }
 #omni-overlay .omni-ask-ghost {
   position: absolute; left: 53px; top: 8px; font-weight: 600; pointer-events: none;
-  animation: omni-ghost-out 180ms ease-in forwards;
+  animation: omni-ghost-out 320ms ease-in forwards;
 }
-#omni-overlay .omni-asking-enter .omni-ask-cancel { animation: omni-pop-in 180ms ease-out both; }
-#omni-overlay .omni-asking-enter .omni-ask-text { animation: omni-sweep-in 200ms ease-out both; }
-#omni-overlay .omni-asking-enter .omni-ask-yes { animation: omni-slide-in 180ms ease-out 80ms both; }
-#omni-overlay .omni-asking-leave .omni-ask-cancel { animation: omni-pop-in 160ms ease-in reverse both; }
-#omni-overlay .omni-asking-leave .omni-ask-text { animation: omni-sweep-in 160ms ease-in reverse both; }
-#omni-overlay .omni-asking-leave .omni-ask-yes { animation: omni-slide-in 120ms ease-in reverse both; }
+#omni-overlay .omni-asking-enter .omni-ask-cancel { animation: omni-pop-in 320ms ease-out both; }
+#omni-overlay .omni-asking-enter .omni-ask-text { animation: omni-sweep-in 380ms ease-out both; }
+#omni-overlay .omni-asking-enter .omni-ask-yes { animation: omni-slide-in 300ms ease-out 160ms both; }
+#omni-overlay .omni-asking-leave .omni-ask-cancel { animation: omni-pop-in 280ms ease-in reverse both; }
+#omni-overlay .omni-asking-leave .omni-ask-text { animation: omni-sweep-in 280ms ease-in reverse both; }
+#omni-overlay .omni-asking-leave .omni-ask-yes { animation: omni-slide-in 220ms ease-in reverse both; }
 @keyframes omni-ghost-out { to { transform: translateX(-24px); opacity: 0; } }
 @keyframes omni-pop-in { from { transform: scale(0) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes omni-sweep-in { from { clip-path: inset(0 0 0 100%); transform: translateX(12px); } to { clip-path: inset(0); transform: none; } }

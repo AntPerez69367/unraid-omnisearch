@@ -251,7 +251,7 @@
   // An action with a confirm key first turns its row into the question (see askRow()): Enter or the action's
   // button runs it; Esc or the × cancels. {it, a, phase}: phase 'enter' animates in once, 'leave' animates out.
   let asking = null;
-  const ASK_LEAVE_MS = 160;
+  const ASK_LEAVE_MS = 280;   // the longest leave animation in omnisearch.css
   function run(it, a) {
     if ((a.docker || a.vm) && busy.has(busyKey(it, a))) return;
     if (a.confirm) { asking = { it, a, phase: 'enter' }; rerender(); asking.phase = ''; return; }

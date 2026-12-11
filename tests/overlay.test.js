@@ -306,7 +306,7 @@ test('container actions: stop asks first, posts the container id and refreshes',
   ok(t.server.posts.length === 0, 'stop not sent without confirmation');
   t.key('Escape');
   ok(t.q('#omni-overlay .omni-asking-leave'), 'Esc animates it back');
-  await new Promise(r => setTimeout(r, 200));
+  await new Promise(r => setTimeout(r, 320));   // the leave animation
   ok(t.w.document.getElementById('omni-overlay').style.display !== 'none' && !t.question() && t.server.posts.length === 0, 'Esc cancels and keeps the search box open');
   eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent') || '[]').length, 0, 'a cancelled action is not added to Recent');
   t.key('Enter');
