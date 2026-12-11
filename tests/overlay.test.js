@@ -120,6 +120,16 @@ test('a failed refresh with a cache says the list is the saved one', async () =>
   ok(/saved list/.test(t.status()), 'message: ' + t.status());
 });
 
+test('no cache and a failed request: says the list cannot load', async () => {
+  const t = boot();
+  await t.settle();   // the page-load prefill starts the request; open shares it
+  const warn = console.warn; console.warn = () => {};
+  t.w.omnisearch.open();
+  await t.refuse(t.server.index[0], 502);
+  console.warn = warn;
+  ok(/cannot load the search list/.test(t.status()), 'message: ' + t.status());
+});
+
 /* first-load prefill */
 
 test('prefill: no cache fills it once after page load, then the first open is instant', async () => {
@@ -187,6 +197,19 @@ test('star: with two changes in flight, a failure of the first ends on the serve
   ok(t.server.favGets.length === 1, 'resync after the last change');
   await t.answer(t.server.favGets[0], { favorites: [b] });
   eq(t.cached().favorites, [b], 'final list is the server list');
+});
+
+test('star: a failed resync keeps the shown list and does not save it', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] } });
+  const warn = console.warn; console.warn = () => {};
+  t.w.omnisearch.open();
+  t.star(0);
+  await t.refuse(t.server.posts[0].d, 500, { error: 'Omnisearch cannot save the favorites.' });
+  const saved = t.cached().favorites;
+  await t.refuse(t.server.favGets[0], 502);
+  console.warn = warn;
+  eq(t.titles(), [], 'shown list kept');
+  eq(t.cached().favorites, saved, 'cache not written by the failed resync');
 });
 
 test('Alt+Down moves a favorite at once and keeps it selected', async () => {
@@ -265,6 +288,14 @@ test('container actions: restart posts the container id and refreshes; stop asks
   ok(t.server.posts.length === 1, 'stop not sent without confirmation');
 });
 
+test('container actions: a failed request says so', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  await t.refuse(t.server.posts[0].d, 500);
+  eq(t.status(), 'plex: The restart failed.', 'message');
+});
+
 test('container actions: an error message in "success" is shown', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   t.w.omnisearch.open();
@@ -324,7 +355,9 @@ test('a translated page title is also found by its English name', async () => {
 
 test('every string key the script uses exists in en_US.json', async () => {
   const src = fs.readFileSync(OMNI, 'utf8');
-  const used = [...src.matchAll(/\bt\('([A-Za-z]+)'/g)].map(m => m[1])
+  // Every whole-key literal in a t(...) call, also in a ternary; not the parts of a built key ('Wait' in action + 'Wait').
+  const calls = [...src.matchAll(/\bt\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)].map(m => m[1]);
+  const used = calls.flatMap(args => [...args.matchAll(/(?<![+]\s*)'([A-Za-z]+)'(?!\s*\+)/g)].map(m => m[1]))
     .concat(...['start', 'stop', 'restart'].map(a => [a + 'Wait', a + 'Done', a + 'Failed']), 'running', 'stopped');
   eq(used.filter(k => !(k in STRINGS)), [], 'missing keys');
 });

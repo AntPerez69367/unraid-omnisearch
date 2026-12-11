@@ -17,13 +17,47 @@ export function langKey(text) {
 
 const stringsOf = json => Object.assign({}, ...Object.entries(json).filter(([s]) => s !== 'help').map(([, keys]) => keys));
 const placeholders = text => (text.match(/%\d/g) || []).sort().join(' ');
+const TAG = /<\/?([a-zA-Z][a-zA-Z0-9]*)>/g;
+
+// Unraid prints translations as HTML, so a translation could otherwise put script into the webGui.
+// Text has no markup; help text may use only the tags of its English text, without attributes.
+function checkMarkup(file, key, text, english) {
+  const allowed = english === null ? new Set() : new Set([...english.matchAll(TAG)].map(m => m[1].toLowerCase()));
+  const rest = text.replace(TAG, (tag, name) => allowed.has(name.toLowerCase()) ? '' : tag);
+  if (/[<>]/.test(rest)) {
+    const tags = [...allowed].map(t => `<${t}>`).join(' ');
+    throw new Error(`${file}: "${key}" must not contain markup` + (tags ? ` other than ${tags}, without attributes` : ''));
+  }
+}
+
+function readJSON(dir, name) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); }
+  catch (e) { throw new Error(`${name}: ${e instanceof SyntaxError ? 'not valid JSON: ' : ''}${e.message}`); }
+}
+
+// Checks one translation against en_US.json and returns the lines of its Unraid language file.
+function localeLines(file, json, en, english) {
+  for (const section of Object.keys(json)) if (!(section in en)) throw new Error(`${file}: unknown section "${section}"`);
+  const lines = [`; Generated from translations/${file} by tools/build-translations.mjs. Edit the JSON file.`];
+  for (const [key, text] of Object.entries(stringsOf(json))) {
+    if (!(key in english)) throw new Error(`${file}: unknown key "${key}"`);
+    if (typeof text !== 'string' || !text || text.includes('\n')) throw new Error(`${file}: "${key}" must be one line of text`);
+    if (placeholders(text) !== placeholders(english[key]))
+      throw new Error(`${file}: "${key}" must use the placeholders ${placeholders(english[key]) || '(none)'}`);
+    checkMarkup(file, key, text, null);
+    lines.push(`${langKey(english[key])}=${text}`);
+  }
+  for (const [name, text] of Object.entries(json.help || {})) {
+    if (!(name in en.help)) throw new Error(`${file}: unknown help "${name}"`);
+    if (typeof text !== 'string') throw new Error(`${file}: help "${name}" must be text`);
+    checkMarkup(file, name, text, en.help[name]);
+    lines.push('', `:${name}:`, text.trimEnd(), ':end');
+  }
+  return lines;
+}
 
 export function build(pluginDir, sourceDir) {
-  const read = name => {
-    try { return JSON.parse(fs.readFileSync(path.join(sourceDir, name), 'utf8')); }
-    catch (e) { throw new Error(`${name} is not valid JSON`); }
-  };
-  const en = read('en_US.json');
+  const en = readJSON(sourceDir, 'en_US.json');
   const english = stringsOf(en);
   const total = Object.entries(en).filter(([s]) => s !== 'help').reduce((n, [, keys]) => n + Object.keys(keys).length, 0);
   if (Object.keys(english).length !== total) throw new Error('en_US.json: a key is in two sections');
@@ -32,24 +66,10 @@ export function build(pluginDir, sourceDir) {
   fs.writeFileSync(path.join(pluginDir, 'include/strings.json'), JSON.stringify(english, null, 4) + '\n');
 
   const built = [];
-  for (const file of fs.readdirSync(sourceDir).filter(f => f.endsWith('.json')).sort()) {
+  for (const file of fs.readdirSync(sourceDir).filter(f => f.endsWith('.json') && f !== 'en_US.json').sort()) {
     const locale = path.basename(file, '.json');
-    if (locale === 'en_US') continue;
     if (!/^[a-z]{2,3}_[A-Z]{2}$/.test(locale)) throw new Error(`${file}: the name must be a locale, for example de_DE.json`);
-    const json = read(file);
-    for (const section of Object.keys(json)) if (!(section in en)) throw new Error(`${file}: unknown section "${section}"`);
-    const lines = [`; Generated from translations/${file} by tools/build-translations.mjs. Edit the JSON file.`];
-    for (const [key, text] of Object.entries(stringsOf(json))) {
-      if (!(key in english)) throw new Error(`${file}: unknown key "${key}"`);
-      if (typeof text !== 'string' || !text || text.includes('\n')) throw new Error(`${file}: "${key}" must be one line of text`);
-      if (placeholders(text) !== placeholders(english[key]))
-        throw new Error(`${file}: "${key}" must use the placeholders ${placeholders(english[key]) || '(none)'}`);
-      lines.push(`${langKey(english[key])}=${text}`);
-    }
-    for (const [name, text] of Object.entries(json.help || {})) {
-      if (!(name in en.help)) throw new Error(`${file}: unknown help "${name}"`);
-      lines.push('', `:${name}:`, text.trimEnd(), ':end');
-    }
+    const lines = localeLines(file, readJSON(sourceDir, file), en, english);
     fs.mkdirSync(path.join(pluginDir, 'languages', locale), { recursive: true });
     fs.writeFileSync(path.join(pluginDir, 'languages', locale, 'omnisearch.txt'), lines.join('\n') + '\n');
     built.push(locale);

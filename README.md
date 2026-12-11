@@ -85,6 +85,9 @@ install-local.sh         builds and installs the plugin properly from the local 
 
 ## Developing
 
+`dev-sync.sh`, `build.sh` and the tests need Node 18 or later on the machine that runs them
+(on the Unraid server too, for `dev-sync.sh`). The tests also need PHP 8.
+
 ```bash
 ./dev-sync.sh            # copy into /usr/local/emhttp/plugins/omnisearch, then reload the browser
 ./dev-sync.sh remove     # take it out again

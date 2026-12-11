@@ -25,21 +25,24 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
+    # The token can publish releases and push to main, which Unraid servers install from: only the steps
+    # that need it get it, and git gets it per command instead of in .git/config.
     steps:
       # The repository uses SHA-256 object names; check out with git directly instead of relying on
       # actions/checkout to support them.
       - name: Check out
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git init -q --object-format=sha256 -b main .
-          git config "http.https://github.com/.extraheader" "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           git remote add origin "https://github.com/$GH_REPO.git"
-          git fetch -q origin "+refs/heads/main:refs/remotes/origin/main" "+refs/tags/$TAG:refs/tags/$TAG"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            fetch -q origin "+refs/heads/main:refs/remotes/origin/main" "+refs/tags/$TAG:refs/tags/$TAG"
           git merge-base --is-ancestor "$TAG" origin/main || { echo "::error::Tag $TAG is not on main."; exit 1; }
           git checkout -q "$TAG"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4
         with:
           node-version: 22
 
@@ -47,15 +50,22 @@ jobs:
         run: ./build.sh "$TAG"
 
       - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release create "$TAG" archive/omnisearch-"$TAG".txz archive/omnisearch.plg --verify-tag --title "$TAG" --notes-file archive/CHANGES.md
 
       # After the release, so that omnisearch.plg never points to a package that is not there yet.
       - name: Commit omnisearch.plg to main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          auth="http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           cp archive/omnisearch.plg "$RUNNER_TEMP/omnisearch.plg"
+          # main can have moved since the checkout; an old main would make the push fail after the release.
+          git -c "$auth" fetch -q origin "+refs/heads/main:refs/remotes/origin/main"
           git checkout -q -B main origin/main
           cp "$RUNNER_TEMP/omnisearch.plg" omnisearch.plg
           git add omnisearch.plg
           git -c user.name="github-actions[bot]" -c user.email="41898299+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Release $TAG"
-          git push -q origin main
+          git -c "$auth" push -q origin main

@@ -1,10 +1,14 @@
 <?php
-// strings.json and languages/ are generated from translations/*.json by tools/build-translations.php.
+// strings.json and languages/ are generated from translations/*.json by tools/build-translations.mjs.
 defined('OMNI_STRINGS') || define('OMNI_STRINGS', __DIR__ . '/strings.json');
 
 function omni_strings(): array {
   static $strings;
-  return $strings ??= json_decode(@file_get_contents(OMNI_STRINGS) ?: '{}', true);
+  if (!isset($strings)) {
+    $strings = json_decode(@file_get_contents(OMNI_STRINGS) ?: '{}', true);
+    if (!is_array($strings)) { error_log('omnisearch: cannot read ' . OMNI_STRINGS); $strings = []; }
+  }
+  return $strings;
 }
 
 // Unraid reads translations only from languages/<locale>/, a folder its language packs own: copy ours

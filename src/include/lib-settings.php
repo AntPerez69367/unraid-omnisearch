@@ -11,6 +11,5 @@ function omni_list_shown(array $cfg, string $list): bool {
 }
 
 function omni_defaults(): array {
-  global $docroot;
-  return parse_ini_file("$docroot/plugins/omnisearch/default.cfg") ?: [];
+  return parse_ini_file(__DIR__ . '/../default.cfg') ?: [];
 }

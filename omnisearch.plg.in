@@ -38,6 +38,7 @@ echo "&name; &version; installed. Press Ctrl+Space on any webGui page."
 <INLINE>
 removepkg &pkg;
 rm -rf /usr/local/emhttp/plugins/&name; /boot/config/plugins/&name;
+rm -f /usr/local/emhttp/languages/*/&name;.txt /usr/local/emhttp/languages/*/&name;.dot /var/run/&name;-favorites.lock
 </INLINE>
 </FILE>
 

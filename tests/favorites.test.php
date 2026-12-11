@@ -88,16 +88,19 @@ $docroot = "$dir/docroot"; mkdir("$docroot/languages/de_DE", 0755, true);
 $out = "$dir/plugin"; mkdir("$out/languages/de_DE", 0755, true);
 file_put_contents("$out/languages/de_DE/omnisearch.txt", "No results=Keine Ergebnisse.\n");
 require_once "$src/lib-i18n.php";
+mkdir("$out/languages/fr_FR"); file_put_contents("$out/languages/fr_FR/omnisearch.txt", "x=y\n");
 omni_install_language($docroot, 'fr_FR', $out);
-ok(!is_dir("$docroot/languages/fr_FR"), 'no folder created for a language that is not installed');
+ok(!file_exists("$docroot/languages/fr_FR"), 'a translation for a language pack that is not installed is not copied');
 file_put_contents("$docroot/languages/de_DE/omnisearch.dot", 'old cache');
 omni_install_language($docroot, 'de_DE', $out);
 ok(is_file("$docroot/languages/de_DE/omnisearch.txt") && !is_file("$docroot/languages/de_DE/omnisearch.dot"), 'copied, old cache deleted');
 file_put_contents("$docroot/languages/de_DE/omnisearch.dot", 'current cache');
 omni_install_language($docroot, 'de_DE', $out);
 ok(is_file("$docroot/languages/de_DE/omnisearch.dot"), 'unchanged file: cache kept');
-omni_install_language($docroot, '../de_DE', $out);
-ok(!is_file("$dir/de_DE/omnisearch.txt"), 'a path in the locale is ignored');
+// Without the locale check, '../x' would reach these two folders: only the check stops the copy.
+mkdir("$docroot/x"); mkdir("$out/x"); file_put_contents("$out/x/omnisearch.txt", "x=y\n");
+omni_install_language($docroot, '../x', $out);
+ok(!is_file("$docroot/x/omnisearch.txt"), 'a path in the locale is refused');
 
 exec('rm -rf ' . escapeshellarg($dir));
 echo "\n$pass passed, $fail failed\n";

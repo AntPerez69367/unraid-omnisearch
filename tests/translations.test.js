@@ -43,10 +43,20 @@ function build(files) {
     ['unknown help', 'de_DE.json', { help: { nope_plug: 'x' } }, 'unknown help "nope_plug"'],
     ['bad file name', 'german.json', {}, 'must be a locale'],
     ['invalid JSON', 'de_DE.json', '{', 'not valid JSON'],
+    ['markup in text', 'de_DE.json', { searchBox: { noResults: '<img src=x onerror=alert(1)>' } }, '"noResults" must not contain markup'],
+    ['a tag the English help does not use', 'de_DE.json', { help: { omnisearch_settings_order_plug: '<p><script>x</script></p>' } }, 'other than <p> <strong>'],
+    ['a help tag with attributes', 'de_DE.json', { help: { omnisearch_settings_order_plug: '<p onclick="x">Hilfe</p>' } }, 'without attributes'],
   ]) {
     r = build({ [file]: json });
     ok(r.rc === 1 && r.msg.includes(want), `refused: ${name} (${r.msg.trim()})`);
   }
+  // String keys used in the PHP. (Labels passed as variables are checked by the tests of their source.)
+  const english = Object.assign({}, ...Object.entries(JSON.parse(fs.readFileSync(EN, 'utf8'))).filter(([s]) => s !== 'help').map(([, k]) => k));
+  const SRC = path.join(ROOT, 'src');
+  const php = fs.readdirSync(path.join(SRC, 'include')).filter(f => f.endsWith('.php')).map(f => path.join(SRC, 'include', f))
+    .concat(fs.readdirSync(SRC).filter(f => f.endsWith('.page')).map(f => path.join(SRC, f)));
+  const keys = php.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/\bomni_t\('([A-Za-z]+)'/g)].map(m => m[1]));
+  ok(keys.length > 3 && keys.every(k => k in english), 'every omni_t() key in the PHP exists: ' + keys.filter(k => !(k in english)).join(', '));
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

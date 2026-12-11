@@ -66,12 +66,13 @@
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items, favorites, unavailable, savedAt: Date.now() })); }
     catch (e) {}
   }
+  // A request that started before a change may predate it: wait for it, then ask again.
+  const reloadIndex = () => loading ? loading.then(() => loadIndex()) : loadIndex();
   const parseJSON = res => { try { return (typeof res === 'string' ? JSON.parse(res) : res) || {}; } catch (e) { return {}; } };
   readCache();
 
-  // Resolves true if the data changed. after: the data must be newer than a change just made.
-  function loadIndex(after) {
-    if (loading && after) return loading.then(() => loadIndex());
+  // Resolves true if the data changed. A request already running is shared.
+  function loadIndex() {
     if (loading) {
       if (!items.length) setStatus(t('loading'), true);
       return loading;
@@ -157,8 +158,12 @@
   function settleFavorites() {
     if (--favWrites > 0 || !favFailed) { writeCache(); rerender(); return; }
     favFailed = false;
-    return $.getJSON(FAVORITES_URL).then(r => { if (Array.isArray(r.favorites)) favorites = r.favorites; })
-      .always(() => { writeCache(); rerender(); });
+    // If the resync fails, the list is not saved: it can hold a change the server refused.
+    return $.getJSON(FAVORITES_URL).then(r => {
+      if (Array.isArray(r.favorites)) { favorites = r.favorites; writeCache(); }
+      else console.warn('omnisearch: favorites resync gave no list', r);
+    }, xhr => console.warn('omnisearch: favorites resync failed', xhr.status))
+      .always(rerender);
   }
   function toggleFavorite(it) {
     return isFav(it.id) ? changeFavorite('remove', it, null, favorites.filter(id => id !== it.id))
@@ -191,7 +196,7 @@
       const r = parseJSON(res);
       setStatus(r.success === true ? t(action + 'Done', it.title)
         : t('dockerMessage', it.title, r.error || r.success || t('unknownResponse')));
-      return loadIndex(true).then(() => rerender());
+      return reloadIndex().then(() => rerender());
     }, () => setStatus(t(action + 'Failed', it.title)));
   }
   function run(it, actionId) {
@@ -301,9 +306,9 @@
     });
     const waiting = loading && !items.length;
     if (waiting) return;
-    if (!empty && !results.length) setStatus(t('noResults'), true);
-    else if (empty && !results.length && (statusTransient || !$status.text()))
-      setStatus(t(SHOW_FAV ? 'typeToSearchFav' : 'typeToSearch'), true);
+    const none = !results.length, canReplaceStatus = statusTransient || !$status.text();
+    if (none && !empty) setStatus(t('noResults'), true);
+    else if (none && canReplaceStatus) setStatus(t(SHOW_FAV ? 'typeToSearchFav' : 'typeToSearch'), true);
     else if (statusTransient) setStatus('');
   }
 
