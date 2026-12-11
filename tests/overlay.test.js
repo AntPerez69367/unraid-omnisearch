@@ -62,6 +62,13 @@ const index = (favorites, extra = {}) => Object.assign({ items: ITEMS, favorites
 
 /* cache and refresh */
 
+test('the cache in the format before v2 is deleted', async () => {
+  const dom = boot();
+  dom.w.localStorage.setItem('omnisearch.index.v1', '{}');
+  dom.w.eval(fs.readFileSync(OMNI, 'utf8'));
+  ok(dom.w.localStorage.getItem('omnisearch.index.v1') === null, 'removed');
+});
+
 test('open draws from the cache at once and refreshes in the background', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['container:plex', 'page:SMB'] } });
   t.w.omnisearch.open();
@@ -348,6 +355,46 @@ test('VM actions: a stop that the guest ignored is reported', async () => {
   ok(/still running.*Force stop/.test(t.status()), 'the refreshed state corrects it: ' + t.status());
 });
 
+test('VM actions: a stop that worked keeps its message', async () => {
+  const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  await t.answer(t.server.posts[0].d, { success: true, state: 'running' });
+  const stopped = Object.assign({}, VM_RUNNING, { state: 'stopped' });
+  await t.answer(t.server.index[0], index([], { items: [stopped] }));
+  await t.answer(t.server.index[1], index([], { items: [stopped] }));
+  await t.settle();
+  eq(t.status(), 'Win 11: The VM stopped.', 'message kept');
+});
+
+test('VM actions: a failed request says so, closes the console window and refreshes', async () => {
+  const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  const warn = console.warn; let warned; console.warn = (...a) => { warned = a; };
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  await t.refuse(t.server.posts[0].d, 504);
+  console.warn = warn;
+  eq(t.status(), 'Win 11: The VM did not start.', 'message');
+  ok(t.w.popup.closed, 'empty window closed');
+  ok(warned && warned.includes(504), 'status logged: ' + JSON.stringify(warned));
+  await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));   // the refresh from opening
+  ok(t.server.index.length === 2, 'a new refresh follows, as the command can have run');
+});
+
+test('VM actions: a second Enter while the command runs sends nothing', async () => {
+  const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  t.key('Enter');
+  ok(t.server.posts.length === 1 && t.w.opened.length === 1, 'one request, one window');
+  await t.answer(t.server.posts[0].d, { success: true, vmrcurl: '/x' });
+  await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));
+  await t.answer(t.server.index[1], index([], { items: [VM_STOPPED] }));
+  await t.settle();
+  t.key('Enter');
+  ok(t.server.posts.length === 2, 'possible again once the list is refreshed');
+});
+
 test('VM actions: libvirt error is shown', async () => {
   const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
   t.w.omnisearch.open();
@@ -365,6 +412,9 @@ test('VM actions: start with console opens the window at once, then points it to
   await t.answer(t.server.posts[0].d, { success: true, vmrcurl: '/plugins/dynamix.vm.manager/vnc.html?x' });
   eq(t.w.popup.location.href, '/plugins/dynamix.vm.manager/vnc.html?x', 'console loaded');
   eq(t.status(), 'Win 11: The VM started.', 'status uses the start strings');
+  await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));
+  await t.answer(t.server.index[1], index([], { items: [VM_STOPPED] }));
+  await t.settle();
   t.w.omnisearch.open(); t.type('win'); t.key('ArrowRight'); t.key('Enter');
   await t.answer(t.server.posts[1].d, { success: true, vmrcurl: 'javascript:alert(1)' });
   ok(t.w.popup.closed, 'a reply that is not a console link closes the window');

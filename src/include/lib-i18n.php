@@ -22,12 +22,12 @@ function omni_install_language(string $docroot, string $locale, string $plugin =
 }
 
 // Unraid's _() returns HTML (&apos;, <b>, <i>); callers here need plain text.
-function omni_tr(string $english): string {
+function omni_translate_text(string $english): string {
   return function_exists('_') ? html_entity_decode(strip_tags(_($english)), ENT_QUOTES | ENT_HTML5) : $english;
 }
 
 function omni_t(string $key, ...$args): string {
-  $text = omni_tr(omni_strings()[$key] ?? $key);
+  $text = omni_translate_text(omni_strings()[$key] ?? $key);
   return preg_replace_callback('/%(\d)/', fn($m) => (string)($args[$m[1] - 1] ?? $m[0]), $text);
 }
 

@@ -120,8 +120,10 @@ cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /usr/local/emhttp/plugins/omnisea
 - `tests/favorites.test.php` covers favorites storage (ids, seeding, damaged file, parallel updates), the list
   settings, the settings page text against `en_US.json`, and installing a language file.
 
-`npm run test:unraid` adds two checks that need an Unraid server: Unraid's own `_()` finds every generated
-translation key, and the overlay suite passes with Unraid's jQuery build.
+`npm run test:unraid` adds three checks that need an Unraid server: Unraid's own `_()` finds every generated
+translation key; every Unraid function, libvirt method, page and VM command that Omnisearch uses exists
+(`tests/unraid-api.test.php`: run it on the oldest release that `min=` in `omnisearch.plg.in` allows); and the
+overlay suite passes with Unraid's jQuery build.
 
 ```bash
 cd tests && npm ci && npm test
@@ -157,9 +159,15 @@ An action does one of these, so a new source needs no change in `omnisearch.js`:
 | `docker` | Sends `start` or `stop` to Unraid's `Events.php`, with the item's `cid` |
 | `vm` | Sends a command (`domain-start`, ...) to Unraid's `VMajax.php`, with the item's `uuid` |
 
-`confirm`: a string key; Omnisearch asks before it runs the action. `docker` and `vm` actions show the strings
-`<id>Wait`, `<id>Done` and `<id>Failed` (or `<msg>...`). A type that can be unavailable (in `$unavailable`)
-needs a `<type>Unavailable` string. `tests/sources.test.php` checks that these strings exist.
+Two more fields:
+
+- `confirm`: a string key. Omnisearch asks this question before it runs the action.
+- `msg`: the prefix of the status strings, if it is not the id. A `docker` or `vm` action shows the strings
+  `<prefix>Wait`, `<prefix>Done` and `<prefix>Failed` (Start with console uses the `vmStart...` strings).
+
+A type that needs a service is in `OMNI_SERVICES` (`lib-sources.php`), with the service's pid file. If the
+service is not running, the type is `unavailable`, and it needs a `<type>Unavailable` string.
+`tests/sources.test.php` checks that all these strings exist.
 
 If a source can fail, let it throw: the index logs it, returns the other sources, and lists the type in `failed`.
 
@@ -190,8 +198,8 @@ shows only image URLs and plain icon classes as icons, and opens only the Docker
 
 Omnisearch is ready for translation; it ships in English only.
 
-- `translations/en_US.json` holds all English text, in sections (`searchBox`, `pages`, `containers`, `favoritesFile`,
-  `settingsPage`, `help`). Code refers to the keys; the settings page keeps its English inline in `_( )_` markers,
+- `translations/en_US.json` holds all English text, in sections (`searchBox`, `pages`, `containers`, `vms`, `shares`,
+  `disks`, `users`, `favoritesFile`, `settingsPage`, `help`). Code refers to the keys; the settings page keeps its English inline in `_( )_` markers,
   and `npm test` checks that they match.
 - To add a language, copy `en_US.json` to `<locale>.json` (for example `de_DE.json`) and translate the values.
   Leave out any key: it shows in English. Keep the `%1`/`%2` placeholders.

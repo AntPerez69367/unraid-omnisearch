@@ -25,8 +25,7 @@
   },
   "pages": {
     "open": "Open",
-    "tab": "Tab",
-    "browse": "Browse"
+    "tab": "Tab"
   },
   "containers": {
     "running": "running",
@@ -70,15 +69,20 @@
     "vmForceStopConfirm": "Force stop the %1 VM? The VM stops immediately, without a shutdown. Data that is not saved is lost.",
     "vmStopIgnored": "%1: The VM is still running. The operating system in the VM did not shut down. To stop the VM immediately, use Force stop."
   },
-  "storage": {
+  "shares": {
     "share": "Share",
+    "free": "%1 free",
+    "browse": "Browse"
+  },
+  "disks": {
     "parityDisk": "Parity disk",
     "dataDisk": "Data disk",
     "pool": "Pool",
     "bootDevice": "Boot device",
-    "user": "User",
-    "freeOf": "%1 free of %2",
-    "free": "%1 free"
+    "freeOf": "%1 free of %2"
+  },
+  "users": {
+    "user": "User"
   },
   "favoritesFile": {
     "itemInvalid": "The item is not valid.",

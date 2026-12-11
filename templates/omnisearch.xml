@@ -2,7 +2,7 @@
 <Plugin>
   <Name>Omnisearch</Name>
   <PluginURL>https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/omnisearch.plg</PluginURL>
-  <Overview>A global search for the Unraid webGui. Push Ctrl+Space (you can change the shortcut) on any page to open a search box. Search your Docker containers and the webGui pages, then push Enter to open a result. Start, stop, or restart a container, open its WebUI, logs, or console from the search box. Star results to keep them as favorites; recently opened items show too. The colours follow your Unraid theme.</Overview>
+  <Overview>A global search for the Unraid webGui. Push Ctrl+Space (you can change the shortcut) on any page to open a search box. Search your Docker containers, VMs, shares, disks, users, and the webGui pages, then push Enter to open a result. Start or stop a container or a VM, and open its WebUI, console, or logs from the search box. See the free space on disks, pools, and shares. Star results to keep them as favorites; recently opened items show too. The colours follow your Unraid theme.</Overview>
   <Category>Tools:Utilities</Category>
   <Icon>https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/images/omnisearch.png</Icon>
   <Project>https://github.com/AntPerez69367/unraid-omnisearch</Project>

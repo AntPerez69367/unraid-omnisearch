@@ -52,6 +52,7 @@
   }
 
   const CACHE_KEY = 'omnisearch.index.v2';
+  try { localStorage.removeItem('omnisearch.index.v1'); } catch (e) {}   // the format before v2
   function setIndex(newItems, newFavorites, newUnavailable) {
     items = newItems;
     byId = Object.fromEntries(items.map(it => [it.id, it]));
@@ -198,39 +199,58 @@
     return loadRecent().filter(id => byId[id] && !(SHOW_FAV && isFav(id))).slice(0, RECENT_SHOW).map(id => byId[id]);
   }
 
-  // Sends a command, shows its result, then refreshes the list. reply: the server's answer => true or an error message.
-  function command(a, it, url, data, reply, done) {
+  const busy = new Set();   // ids of the items with a command in progress
+  // Sends a command, shows its result, then refreshes the list. reply: the server's answer => true or an error
+  // message. done(ok, answer): right after the answer. after(ok): once the refreshed list is in.
+  function command(it, a, { url, data, reply, done, after }) {
     const msg = a.msg || a.id;
+    busy.add(it.id);
     setStatus(t(msg + 'Wait', it.title), true);
+    let ok = false;
     return $.post(url, data).then(res => {
       const r = parseJSON(res), result = reply(r);
-      setStatus(result === true ? t(msg + 'Done', it.title) : t('commandMessage', it.title, result || t('unknownResponse')));
-      if (done) done(result === true, r);
-      return loadIndex(true).then(() => {
-        // VMajax.php reports a stop as done after 30 s even if the guest ignored the shutdown request.
-        if (result === true && a.vm === 'domain-stop' && (byId[it.id] || {}).state === 'running') setStatus(t('vmStopIgnored', it.title));
-        rerender();
-      });
-    }, () => { setStatus(t(msg + 'Failed', it.title)); if (done) done(false, {}); });
+      ok = result === true;
+      setStatus(ok ? t(msg + 'Done', it.title) : t('commandMessage', it.title, result || t('unknownResponse')));
+      if (done) done(ok, r);
+    }, (xhr, textStatus) => {
+      // The command can have run even so: a VM stop holds the request for up to 30 s.
+      console.warn('omnisearch: command failed', a.id, xhr.status, textStatus);
+      setStatus(t(msg + 'Failed', it.title));
+      if (done) done(false, {});
+    }).then(() => reloadIndex()).then(() => {
+      busy.delete(it.id);
+      if (after) after(ok);
+      rerender();
+    });
   }
   // Events.php answers {success: true}, or an error message in either success or error.
-  const dockerEvent = (a, it) => command(a, it, DOCKER_EVENTS, { action: a.docker, container: it.cid }, r => r.success === true || r.error || r.success);
-  function vmEvent(a, it) {
+  const dockerEvent = (it, a) => command(it, a, {
+    url: DOCKER_EVENTS, data: { action: a.docker, container: it.cid }, reply: r => r.success === true || r.error || r.success,
+  });
+  function vmEvent(it, a) {
     // Opened now, while the click still counts as the user's: a window opened after the reply is blocked.
     const win = a.vm === 'domain-start-console' ? window.open('', '_blank') : null;
-    return command(a, it, VM_AJAX, { action: a.vm, uuid: it.uuid }, r => r.success === true || r.error, (ok, r) => {
-      if (win && ok && safeUrl(r.vmrcurl)) win.location.href = r.vmrcurl;
-      else if (win) win.close();
-      if (a.vm === 'domain-start-console' && ok && !win) setStatus(t('popupBlocked', it.title));
+    return command(it, a, {
+      url: VM_AJAX, data: { action: a.vm, uuid: it.uuid }, reply: r => r.success === true || r.error,
+      done: (ok, r) => {
+        if (win && ok && safeUrl(r.vmrcurl)) win.location.href = r.vmrcurl;
+        else if (win) win.close();
+        if (a.vm === 'domain-start-console' && ok && !win) setStatus(t('popupBlocked', it.title));
+      },
+      // VMajax.php reports a stop as done after 30 s even if the guest ignored the shutdown request.
+      after: ok => { if (ok && a.vm === 'domain-stop' && (byId[it.id] || {}).state === 'running') setStatus(t('vmStopIgnored', it.title)); },
     });
   }
   function run(it, a) {
+    if ((a.docker || a.vm) && busy.has(it.id)) return;
     addRecent(it);
     if (a.confirm && !confirm(t(a.confirm, it.title))) return;
-    if (a.docker) dockerEvent(a, it);
-    else if (a.vm) vmEvent(a, it);
-    else if (a.terminal) { if (a.terminal[0] === 'docker') { close(); openTerminal(...a.terminal.map(String)); } }
-    else {
+    if (a.docker) dockerEvent(it, a);
+    else if (a.vm) vmEvent(it, a);
+    else if (a.terminal) {
+      if (a.terminal[0] !== 'docker') return console.warn('omnisearch: terminal refused', a.terminal);
+      close(); openTerminal(...a.terminal.map(String));
+    } else {
       const url = safeUrl(a.url || it.url);
       if (!url) return console.warn('omnisearch: link refused', a.url || it.url);
       close();
