@@ -12,12 +12,13 @@ VERSION="${1:-$(date +%Y.%m.%d)}"
 PKG="archive/$NAME-$VERSION.txz"
 STAGE=build/stage
 
-rm -rf "$STAGE" archive; mkdir -p archive "$STAGE"
+PLUGIN="$STAGE/usr/local/emhttp/plugins/$NAME"
+rm -rf "$STAGE" archive; mkdir -p archive "$PLUGIN"
 awk -v v="## $VERSION" '$0 == v { on = 1; next } on && /^## / { exit } on' CHANGELOG.md | sed '/./,$!d' > archive/CHANGES.md
 [[ -s archive/CHANGES.md ]] || { echo "CHANGELOG.md has no section \"## $VERSION\"" >&2; exit 1; }
 CHANGES="$(cat archive/CHANGES.md)"
-cp -r src/. "$STAGE/"
-node tools/build-translations.mjs "$STAGE/usr/local/emhttp/plugins/$NAME"
+cp -r src/. "$PLUGIN/"
+node tools/build-translations.mjs "$PLUGIN"
 tar --owner=root --group=root --mode='u+rwX,go+rX,go-w' --sort=name -C "$STAGE" -cJf "$PKG" usr
 SHA256=$(sha256sum "$PKG" | cut -d' ' -f1)
 NAME="$NAME" VERSION="$VERSION" SHA256="$SHA256" AUTHOR="$AUTHOR" REPO="$REPO" CHANGES="$CHANGES" \

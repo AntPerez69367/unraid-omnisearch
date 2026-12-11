@@ -10,7 +10,7 @@ $en = json_decode(file_get_contents("$root/translations/en_US.json"), true);
 $english = array_merge(...array_values(array_diff_key($en, ['help' => 1])));
 file_put_contents("$dir/strings.json", json_encode($english));
 define('OMNI_STRINGS', "$dir/strings.json");
-$src = "$root/src/usr/local/emhttp/plugins/omnisearch/include";
+$src = "$root/src/include";
 require "$src/lib-favorites.php";
 require "$src/lib-settings.php";
 ini_set('error_log', "$dir/php.log");
@@ -77,7 +77,7 @@ eq(omni_list_order([]), ['favorites', 'recent'], 'no ORDER');
 ok(!omni_list_shown(['RECENT' => 'no'], 'recent') && omni_list_shown(['RECENT' => 'yes'], 'recent'), 'shown');
 
 echo "# settings page matches en_US.json\n";
-$page = file_get_contents("$root/src/usr/local/emhttp/plugins/omnisearch/Omnisearch.page");
+$page = file_get_contents("$root/src/Omnisearch.page");
 preg_match_all('/_\((.+?)\)_/', $page, $m);
 eq(array_values(array_diff(array_unique($m[1]), $english, ['Apply', 'Done', 'Default'])), [], 'every _( )_ text is in en_US.json');
 preg_match_all('/^:(\w+_plug):\n(.*?)^:end$/ms', $page, $blocks, PREG_SET_ORDER);

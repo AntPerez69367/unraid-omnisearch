@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
 const JQ = process.env.JQUERY || require.resolve('jquery/dist/jquery.js');
-const PLUGIN = path.join(__dirname, '../src/usr/local/emhttp/plugins/omnisearch');
+const PLUGIN = path.join(__dirname, '../src');
 const OMNI = path.join(PLUGIN, 'javascript/omnisearch.js');
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../translations/en_US.json'), 'utf8'));
 const STRINGS = Object.assign({}, ...Object.entries(EN).filter(([section]) => section !== 'help').map(([, keys]) => keys));

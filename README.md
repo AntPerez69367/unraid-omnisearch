@@ -61,18 +61,24 @@ short sentences, active voice, one instruction in each sentence, approved words 
 ## Layout
 
 ```
-src/usr/local/emhttp/plugins/omnisearch/   what gets installed
+src/                     the plugin; installed to /usr/local/emhttp/plugins/omnisearch/
   OmnisearchButton.page  Menu="Buttons": included on every webGui page; loads the JS/CSS
   Omnisearch.page        Settings → User Utilities → Omnisearch (/Settings/Omnisearch)
   default.cfg            default settings (overridden by /boot/config/plugins/omnisearch/omnisearch.cfg)
   include/index.php      builds the search list as JSON (one function per source), plus the favorites
   include/favorites.php  POST add / remove / move a favorite
-  include/lib-favorites.php  favorites storage (load, save, id check)
+  include/lib-favorites.php  favorites storage (load, save, id check, lock)
   include/lib-settings.php   list order and show/hide settings
+  include/lib-i18n.php   translated strings, and installing a language file
   javascript/omnisearch.js   hotkey, overlay, fuzzy matching, actions
-  styles/omnisearch.css  overlay styles, light and dark
-omnisearch.plg.in        plugin installer template (build.sh fills in version and MD5)
-build.sh                 makes archive/omnisearch-<version>.txz and omnisearch.plg
+  styles/omnisearch.css  overlay and settings page styles
+translations/            en_US.json (all English text) and <locale>.json translations
+tools/build-translations.mjs  generates strings.json and Unraid language files at build time
+tests/                   npm test (overlay, translations, favorites); npm run test:unraid on the server
+omnisearch.plg.in        plugin installer template (build.sh fills in version, SHA-256 and change notes)
+build.sh                 makes archive/omnisearch-<version>.txz and archive/omnisearch.plg
+CHANGELOG.md             change notes; build.sh needs a section for the version
+.github/workflows/release.yml  builds and publishes a release when a version tag is pushed
 dev-sync.sh              copies src/ into the live webGui for quick testing (lost at reboot)
 install-local.sh         builds and installs the plugin properly from the local package
 ```
@@ -84,7 +90,7 @@ install-local.sh         builds and installs the plugin properly from the local 
 ./dev-sync.sh remove     # take it out again
 
 # test the index without a browser:
-cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /mnt/user/projects/unraid-omnisearch/src/usr/local/emhttp/plugins/omnisearch/include/index.php | head -c 600
+cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /usr/local/emhttp/plugins/omnisearch/include/index.php | head -c 600
 ```
 
 ### Tests
