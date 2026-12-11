@@ -37,7 +37,10 @@ function boot({ cache, recent, cfg = {} } = {}) {
     w, $, server,
     titles: () => [...w.document.querySelectorAll('#omni-overlay .omni-item .omni-title')].map(e => e.textContent),
     selected: () => (q('#omni-overlay .omni-item.omni-selected .omni-title') || {}).textContent,
+    q,
     status: () => q('#omni-overlay .omni-status').textContent,
+    // The confirm question in its row: [title line, subtitle line], or null.
+    question: () => { const r = q('#omni-overlay .omni-asking'); return r && [...r.querySelectorAll('.omni-title, .omni-sub')].map(e => e.textContent); },
     cached: () => JSON.parse(w.localStorage.getItem('omnisearch.index.v2') || 'null'),
     key: (k, extra = {}) => q('#omni-overlay .omni-input').dispatchEvent(new w.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true }, extra))),
     type: text => { const i = q('#omni-overlay .omni-input'); i.value = text; i.dispatchEvent(new w.Event('input', { bubbles: true })); },
@@ -298,14 +301,16 @@ test('container actions: stop asks first, posts the container id and refreshes',
   t.w.omnisearch.open();
   t.type('plex');
   t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
-  const bar = () => t.w.document.querySelector('#omni-overlay .omni-status');
-  eq([t.status().startsWith('Stop the plex container?'), bar().className], [true, 'omni-status omni-status-confirm'], 'asked in the search box');
+  eq(t.question(), ['Stop the plex container?', 'Push Enter to continue, or Esc to cancel.'], 'the row turns into the question');
+  ok(t.q('#omni-overlay .omni-asking.omni-asking-enter .omni-ask-ghost'), 'it animates in, from the old title');
   ok(t.server.posts.length === 0, 'stop not sent without confirmation');
   t.key('Escape');
-  ok(t.w.document.getElementById('omni-overlay').style.display !== 'none' && t.status() === '' && t.server.posts.length === 0, 'Esc cancels and keeps the search box open');
+  ok(t.q('#omni-overlay .omni-asking-leave'), 'Esc animates it back');
+  await new Promise(r => setTimeout(r, 200));
+  ok(t.w.document.getElementById('omni-overlay').style.display !== 'none' && !t.question() && t.server.posts.length === 0, 'Esc cancels and keeps the search box open');
   eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent') || '[]').length, 0, 'a cancelled action is not added to Recent');
   t.key('Enter');
-  ok(t.server.posts.length === 0 && /Stop the plex/.test(t.status()), 'asked again');
+  ok(t.server.posts.length === 0 && /Stop the plex/.test((t.question() || [])[0]), 'asked again');
   t.key('Enter');
   eq(t.server.posts[0].data, { action: 'stop', container: 'abc123' }, 'stop request');
   await t.answer(t.server.posts[0].d, { success: true });
@@ -495,6 +500,18 @@ test('VM actions: a failed start with console closes the empty window; a blocked
   ok(/blocked the console window/.test(t.status()), 'message: ' + t.status());
 });
 
+test('confirm: the pointer crossing another row keeps the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: ['container:plex', 'page:SMB'] } });
+  t.w.omnisearch.open();
+  t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  ok(/Stop the plex/.test((t.question() || [])[0]), 'asked');
+  const other = [...t.w.document.querySelectorAll('#omni-overlay .omni-item')].find(li => !li.classList.contains('omni-asking'));
+  other.dispatchEvent(new t.w.MouseEvent('mousemove', { bubbles: true }));
+  eq([t.selected(), (t.question() || [])[0]], ['SMB', 'Stop the plex container?'], 'another row is selected, the question stays');
+  t.key('Enter');
+  eq(t.server.posts.length === 1 && t.server.posts[0].data, { action: 'stop', container: 'abc123' }, 'Enter answers it');
+});
+
 test('VM actions: Console opens a new tab; stop and force stop ask first', async () => {
   const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
   const asked = [];
@@ -502,16 +519,18 @@ test('VM actions: Console opens a new tab; stop and force stop ask first', async
   t.type('win'); t.key('Enter');
   eq(t.w.opened, ['/vnc.html'], 'console');
   t.w.omnisearch.open(); t.type('win'); t.key('ArrowRight'); t.key('Enter');
-  asked.push(t.status());
+  asked.push(t.question());
   t.key('ArrowRight');   // moving on cancels the question
-  ok(!/Stop the/.test(t.status()), 'moving to another action cancels');
+  ok(!t.question(), 'moving to another action cancels at once');
   t.key('Enter');
-  asked.push(t.status());
+  asked.push(t.question());
   ok(t.server.posts.length === 0, 'nothing sent without confirmation');
-  ok(asked[0].startsWith('Stop the Win 11 VM?') && /without a shutdown/.test(asked[1]), 'questions: ' + JSON.stringify(asked));
-  const buttons = [...t.w.document.querySelectorAll('#omni-overlay .omni-confirm-button')].map(b => b.textContent);
-  eq(buttons, ['Force stop Enter', 'Cancel Esc'], 'buttons: the action and Cancel, with their keys');
-  t.w.document.querySelector('#omni-overlay .omni-confirm-yes').dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
+  eq(asked, [['Stop the Win 11 VM?', 'Push Enter to continue, or Esc to cancel.'],
+             ['Force stop the Win 11 VM?', 'The VM stops immediately, without a shutdown. Data that is not saved is lost.']],
+     'questions: the first sentence, then the rest or how to answer');
+  eq([t.q('#omni-overlay .omni-ask-yes').textContent, t.q('#omni-overlay .omni-ask-cancel').getAttribute('aria-label')],
+     ['Force stop Enter', 'Cancel'], 'buttons: the action with its key, and the cancel ×');
+  t.q('#omni-overlay .omni-ask-yes').dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
   eq(t.server.posts.length === 1 && t.server.posts[0].data.action, 'domain-destroy', 'a click on the button runs it');
 });
 
@@ -610,7 +629,7 @@ test('translated strings are used, with placeholders filled', async () => {
   t.type('zzzz');
   eq(t.status(), 'Keine Ergebnisse.', 'status');
   t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
-  ok(t.status().startsWith('Container plex stoppen?'), 'confirm with placeholder: ' + t.status());
+  eq((t.question() || [])[0], 'Container plex stoppen?', 'confirm with placeholder');
 });
 
 test('a translated page title is also found by its English name', async () => {

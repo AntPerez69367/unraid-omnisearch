@@ -248,28 +248,29 @@
       after: ok => { if (ok && a.vm === 'domain-stop' && (byId[it.id] || {}).state === 'running') setStatus(t('vmStopIgnored', it.title), 'warn'); },
     });
   }
-  let asking = null;   // {it, a}: the action whose confirm question shows
-  // An action with a confirm key asks in the status line first: Enter (or its button) runs it, Esc cancels.
+  // An action with a confirm key first turns its row into the question (see askRow()): Enter or the action's
+  // button runs it; Esc or the × cancels. {it, a, phase}: phase 'enter' animates in once, 'leave' animates out.
+  let asking = null;
+  const ASK_LEAVE_MS = 160;
   function run(it, a) {
     if ((a.docker || a.vm) && busy.has(busyKey(it, a))) return;
-    if (a.confirm) return ask(it, a);
+    if (a.confirm) { asking = { it, a, phase: 'enter' }; rerender(); asking.phase = ''; return; }
     perform(it, a);
   }
-  function ask(it, a) {
-    asking = { it, a };
-    const button = (label, key, fn) => $('<button type="button" class="omni-confirm-button">').text(label)
-      .append(' ', $('<kbd class="omni-kbd omni-kbd-small">').text(key))
-      .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
-    setStatus(t(a.confirm, it.title), 'confirm');
-    $status.append($('<span class="omni-confirm-buttons">').append(
-      button(a.label, 'Enter', answer).addClass('omni-confirm-yes'), button(t('cancel'), 'Esc', cancelAsk)));
-  }
   function answer() {
-    const { it, a } = asking; cancelAsk();
+    if (!asking || asking.phase === 'leave') return;
+    const { it, a } = asking; asking = null; rerender();
     if ((a.docker || a.vm) && busy.has(busyKey(it, a))) return;
     perform(it, a);
   }
-  function cancelAsk() { if (asking) { asking = null; setStatus(''); } }
+  // Esc and the ×: the row turns back. Typing or moving the selection: at once.
+  function cancelAsk(animate) {
+    if (!asking || asking.phase === 'leave') return;
+    if (!animate) { asking = null; return; }
+    asking.phase = 'leave';
+    $list.find('.omni-asking').addClass('omni-asking-leave');
+    setTimeout(() => { if (asking && asking.phase === 'leave') { asking = null; rerender(); } }, ASK_LEAVE_MS);
+  }
   function perform(it, a) {
     addRecent(it);
     if (a.docker) dockerEvent(it, a);
@@ -334,7 +335,26 @@
     return LIST_ORDER.map(name => byList[name]).filter(Boolean);
   }
 
+  // The question: the first sentence on the title line, the rest (or how to answer) on the subtitle line.
+  function askRow(it, i) {
+    const { a, phase } = asking, question = t(a.confirm, it.title), cut = question.indexOf('?') + 1;
+    const head = cut ? question.slice(0, cut) : question, rest = cut ? question.slice(cut).trim() : '';
+    const $li = $('<li class="omni-item omni-asking" role="option">').toggleClass('omni-selected', i === selected)
+      .toggleClass('omni-asking-enter', phase === 'enter').toggleClass('omni-asking-leave', phase === 'leave')
+      .attr('aria-label', question);
+    const press = fn => e => { e.preventDefault(); e.stopPropagation(); fn(); };
+    if (phase === 'enter') $li.append($('<span class="omni-ask-ghost" aria-hidden="true">').text(it.title));
+    $('<button type="button" class="omni-ask-cancel">').attr({ title: t('cancel') + ' (Esc)', 'aria-label': t('cancel') })
+      .append('<i class="fa fa-times" aria-hidden="true"></i>').on('mousedown', press(() => cancelAsk(true))).appendTo($li);
+    $('<span class="omni-text omni-ask-text">').append($('<span class="omni-title">').text(head),
+      $('<span class="omni-sub">').text(rest || t('confirmHint'))).appendTo($li);
+    $('<button type="button" class="omni-ask-yes">').text(a.label).append(' ', $('<kbd class="omni-kbd omni-kbd-small">').text('Enter'))
+      .on('mousedown', press(answer)).appendTo($li);
+    return $li.on('mousedown', e => e.preventDefault());
+  }
+
   function row(it, i) {
+    if (asking && asking.it.id === it.id) return askRow(it, i);
     const acts = resultActs[i], fav = isFav(it.id);
     const $li = $('<li class="omni-item" role="option">').toggleClass('omni-selected', i === selected)
       .toggleClass('omni-missing', it.type === 'missing');
@@ -393,7 +413,7 @@
   function onKey(e) {
     if (asking && (e.key === 'Enter' || e.key === 'Escape')) {
       e.preventDefault(); e.stopPropagation();
-      return e.key === 'Enter' ? answer() : cancelAsk();
+      return e.key === 'Enter' ? answer() : cancelAsk(true);
     }
     if (asking && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) cancelAsk();   // the question was for this row
     const it = results[selected], acts = resultActs[selected] || [];
@@ -417,8 +437,8 @@
   }
 
   // hint: a search hint; the next search or refresh clears it. busy: an action runs, until its result.
-  // done: an action worked; clears after 5 s. warn, error: stay until the next message. confirm: see ask().
-  const STATUS_ICONS = { busy: 'fa-circle-o-notch fa-spin', done: 'fa-check', warn: 'fa-exclamation-triangle', error: 'fa-times-circle', confirm: 'fa-question-circle' };
+  // done: an action worked; clears after 5 s. warn, error: stay until the next message.
+  const STATUS_ICONS = { busy: 'fa-circle-o-notch fa-spin', done: 'fa-check', warn: 'fa-exclamation-triangle', error: 'fa-times-circle' };
   const DONE_SHOWN_MS = 5000;
   const statusTransient = () => statusKind === 'hint';
   function setStatus(text, kind) {
