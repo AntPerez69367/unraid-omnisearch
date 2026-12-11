@@ -61,6 +61,13 @@ export function build(pluginDir, sourceDir) {
   const english = stringsOf(en);
   const total = Object.entries(en).filter(([s]) => s !== 'help').reduce((n, [, keys]) => n + Object.keys(keys).length, 0);
   if (Object.keys(english).length !== total) throw new Error('en_US.json: a key is in two sections');
+  // Unraid's language files are keyed by the English text, so two strings with one text get one translation.
+  const byText = new Map();
+  for (const [key, text] of Object.entries(english)) {
+    const other = byText.get(langKey(text));
+    if (other) throw new Error(`en_US.json: "${other}" and "${key}" have the same English text. Make one of them different.`);
+    byText.set(langKey(text), key);
+  }
 
   fs.mkdirSync(path.join(pluginDir, 'include'), { recursive: true });
   fs.writeFileSync(path.join(pluginDir, 'include/strings.json'), JSON.stringify(english, null, 4) + '\n');

@@ -16,8 +16,18 @@ Unraid 7.0 or later is necessary.
 | Enter | Does the selected action (the first action if you do not select one) |
 | Esc, or click outside the box | Closes the search box |
 
-Container actions: Open WebUI, Logs, Console, Start, Stop, Restart, Show in Docker tab.
-Before Omnisearch stops a container, it asks you to confirm.
+Omnisearch finds:
+
+| Item | Actions |
+|---|---|
+| Docker containers | Open WebUI, Logs, Console, Start, Stop, Restart, Show in Docker tab |
+| VMs | Console, Start, Start with console, Stop, Restart, Pause, Resume, Force stop, Edit, Show in VMs tab |
+| User shares | Open (share settings), Browse |
+| Array disks, pools and the boot device | Open (device page), Browse |
+| Users | Open (Edit User) |
+| webGui pages | Open. A page that Unraid hides from its menu (for example the VM pages when VMs are off) is not found. |
+
+Before Omnisearch stops a container or a VM, it asks you to confirm.
 
 ### Favorites
 
@@ -65,7 +75,8 @@ src/                     the plugin; installed to /usr/local/emhttp/plugins/omni
   OmnisearchButton.page  Menu="Buttons": included on every webGui page; loads the JS/CSS
   Omnisearch.page        Settings → User Utilities → Omnisearch (/Settings/Omnisearch)
   default.cfg            default settings (overridden by /boot/config/plugins/omnisearch/omnisearch.cfg)
-  include/index.php      builds the search list as JSON (one function per source), plus the favorites
+  include/index.php      builds the search list as JSON: reads Unraid's state, runs the sources, adds the favorites
+  include/lib-sources.php    one function per source; each turns Unraid's data into search items
   include/favorites.php  POST add / remove / move a favorite
   include/lib-favorites.php  favorites storage (load, save, id check, lock)
   include/lib-settings.php   list order and show/hide settings
@@ -101,8 +112,11 @@ cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /usr/local/emhttp/plugins/omnisea
 `npm test` runs anywhere with Node 18+ and PHP 8 (the release workflow runs it before every release):
 
 - `tests/overlay.test.js` runs the real `omnisearch.js` in jsdom against a fake server: cache and refresh,
-  prefill, optimistic favorites and resync, search ranking, hotkeys, container actions, Recent, translated strings.
+  prefill, optimistic favorites and resync, search ranking, hotkeys, container and VM actions, Recent,
+  translated strings, and hostile names, links and icons.
 - `tests/translations.test.js` covers the translation generator: output, and each refusal.
+- `tests/sources.test.php` runs each source on simulated Unraid data (pages and `Cond=`, containers, VMs, shares,
+  disks and pools, users), and checks that every label and status string exists.
 - `tests/favorites.test.php` covers favorites storage (ids, seeding, damaged file, parallel updates), the list
   settings, the settings page text against `en_US.json`, and installing a language file.
 
@@ -125,17 +139,34 @@ With a cache, nothing is fetched until Omnisearch opens. Change the cache key if
 
 ### Adding a search source
 
-Write a function in `include/index.php` that returns items, and add it to `$sources` under its item type.
-Each item:
+Write a function in `include/lib-sources.php` that turns Unraid's data into items, test it in
+`tests/sources.test.php`, and add it to `$sources` in `include/index.php` under its item type. Each item:
 
 ```php
-['type' => 'share', 'id' => 'share:media', 'title' => 'media', 'subtitle' => 'User share',
- 'icon' => 'fa-folder', 'url' => '/Shares/Share?name=media',
- 'actions' => [['id' => 'open', 'label' => 'Open']]]
+['type' => 'share', 'id' => 'share:media', 'title' => 'media', 'subtitle' => 'Share',
+ 'icon' => 'fa-folder-o', 'url' => '/Shares/Share?name=media',
+ 'actions' => [omni_action('open', 'open'), omni_action('browse', 'browse', ['url' => '/Shares/Browse?dir=/mnt/user/media'])]]
 ```
 
-`open` navigates to `url`. New action ids need a `case` in `run()` in `omnisearch.js`.
+An action does one of these, so a new source needs no change in `omnisearch.js`:
+
+| Field | Does |
+|---|---|
+| `url` (or none: the item's `url`) | Opens the link. `newTab: true` opens it in a new tab. |
+| `terminal` | Opens Unraid's terminal: `['docker', name, '.log' or shell]` |
+| `docker` | Sends `start`, `stop` or `restart` to Unraid's `Events.php`, with the item's `cid` |
+| `vm` | Sends a command (`domain-start`, ...) to Unraid's `VMajax.php`, with the item's `uuid` |
+
+`confirm`: a string key; Omnisearch asks before it runs the action. `docker` and `vm` actions show the strings
+`<id>Wait`, `<id>Done` and `<id>Failed` (or `<msg>...`). A type that can be unavailable (in `$unavailable`)
+needs a `<type>Unavailable` string. `tests/sources.test.php` checks that these strings exist.
+
 If a source can fail, let it throw: the index logs it, returns the other sources, and lists the type in `failed`.
+
+Names, descriptions, icons and links come from container templates, VM definitions and plugins, so treat them
+as hostile. The browser sets text only with `.text()`, follows only `http(s)://` links and paths on the server,
+shows only image URLs and plain icon classes as icons, and opens only the Docker terminal. Build URLs with
+`omni_query()`. Do not pass names to a shell.
 
 ### Notes on the webGui
 
@@ -148,7 +179,11 @@ If a source can fail, let it throw: the index logs it, returns the other sources
 - POSTs from the page get `csrf_token` added automatically (`$.ajaxPrefilter` in the webGui).
 - Container start/stop/restart reuse Unraid's own `dynamix.docker.manager/include/Events.php`,
   which expects the container **ID**.
-- `DockerClient.php` must be loaded at file scope: it sets globals its methods read.
+- `DockerClient.php` and `libvirt_helpers.php` must be loaded at file scope: they set globals their functions read.
+- The page list uses Unraid's own `build_pages()` and `page_enabled()`, with the state that `template.php` loads,
+  so a page's `Cond=` hides it here as in the menu. Some `Cond=` expressions run commands; this is most of the
+  time that `index.php` takes (about 0.75 s), which the browser cache hides.
+- VM actions reuse `dynamix.vm.manager/include/VMajax.php`, as the VMs tab does.
 - `DockerTemplates::getAllInfo()` resolves WebUI URLs (`[IP]`, `[PORT:x]`) and icons like the Docker tab.
 
 ### Translations

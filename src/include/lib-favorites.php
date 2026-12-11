@@ -9,7 +9,8 @@ const OMNI_FAV_MAX = 50;
 class OmniFavError extends RuntimeException {}
 
 function omni_fav_valid(string $id): bool {
-  return (bool)preg_match('/^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$/', $id);
+  // Names as Unraid allows them (a VM can be "Windows 11 (Gaming)"), but no "/" and no control characters.
+  return (bool)preg_match('/^[a-z][a-z0-9-]{0,31}:[^\s\/\p{Cc}][^\/\p{Cc}]{0,127}$/u', $id);
 }
 
 // Throws if the file exists but cannot be read, so that a save never replaces it.

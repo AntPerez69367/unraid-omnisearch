@@ -1,7 +1,7 @@
 {
   "searchBox": {
     "search": "Search",
-    "placeholder": "Search containers, settings, and pages",
+    "placeholder": "Search containers, VMs, shares, disks, and settings",
     "settings": "Omnisearch settings",
     "hintSelect": "Select",
     "hintAction": "Action",
@@ -19,16 +19,19 @@
     "sourceFailed": "Omnisearch cannot update some items. It shows the saved items.",
     "noResults": "No results.",
     "typeToSearch": "Type to search.",
-    "typeToSearchFav": "Type to search. To add a favorite, click the star on a result."
+    "typeToSearchFav": "Type to search. To add a favorite, click the star on a result.",
+    "commandMessage": "%1: %2",
+    "unknownResponse": "Unraid sent an unknown response."
   },
   "pages": {
     "open": "Open",
-    "tab": "Tab"
+    "tab": "Tab",
+    "browse": "Browse"
   },
   "containers": {
     "running": "running",
     "stopped": "stopped",
-    "dockerStopped": "Docker is not running.",
+    "containerUnavailable": "Docker is not running.",
     "openWebui": "Open WebUI",
     "logs": "Logs",
     "console": "Console",
@@ -45,9 +48,47 @@
     "startFailed": "%1: The start failed.",
     "stopFailed": "%1: The stop failed.",
     "restartFailed": "%1: The restart failed.",
-    "dockerMessage": "%1: %2",
-    "unknownResponse": "Unraid sent an unknown response.",
     "stopConfirm": "Stop the %1 container?"
+  },
+  "vms": {
+    "vm": "Virtual machine",
+    "paused": "paused",
+    "vmUnavailable": "The VM service is not running.",
+    "startConsole": "Start with console",
+    "pause": "Pause",
+    "resume": "Resume",
+    "forceStop": "Force stop",
+    "edit": "Edit",
+    "showVms": "Show in VMs tab",
+    "vmStartWait": "%1: Omnisearch starts the VM. Wait.",
+    "vmStopWait": "%1: Omnisearch stops the VM. Wait.",
+    "vmRestartWait": "%1: Omnisearch restarts the VM. Wait.",
+    "vmPauseWait": "%1: Omnisearch pauses the VM. Wait.",
+    "vmResumeWait": "%1: Omnisearch resumes the VM. Wait.",
+    "vmForceStopWait": "%1: Omnisearch force stops the VM. Wait.",
+    "vmStartDone": "%1: The VM started.",
+    "vmStopDone": "%1: The VM stopped.",
+    "vmRestartDone": "%1: The VM restarted.",
+    "vmPauseDone": "%1: The VM is paused.",
+    "vmResumeDone": "%1: The VM is running again.",
+    "vmForceStopDone": "%1: The VM is off.",
+    "vmStartFailed": "%1: The VM did not start.",
+    "vmStopFailed": "%1: The VM did not stop.",
+    "vmRestartFailed": "%1: The VM did not restart.",
+    "vmPauseFailed": "%1: The VM did not pause.",
+    "vmResumeFailed": "%1: The VM did not resume.",
+    "vmForceStopFailed": "%1: The VM did not turn off.",
+    "popupBlocked": "%1: The browser blocked the console window. Let this site open pop-ups.",
+    "vmStopConfirm": "Stop the %1 VM?",
+    "vmForceStopConfirm": "Force stop the %1 VM? The VM stops immediately, without a shutdown. Data that is not saved is lost."
+  },
+  "storage": {
+    "share": "Share",
+    "parityDisk": "Parity disk",
+    "dataDisk": "Data disk",
+    "pool": "Pool",
+    "bootDevice": "Boot device",
+    "user": "User"
   },
   "favoritesFile": {
     "itemInvalid": "The item is not valid.",

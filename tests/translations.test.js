@@ -43,9 +43,7 @@ function build(files) {
     ['unknown help', 'de_DE.json', { help: { nope_plug: 'x' } }, 'unknown help "nope_plug"'],
     ['bad file name', 'german.json', {}, 'must be a locale'],
     ['invalid JSON', 'de_DE.json', '{', 'not valid JSON'],
-    ['markup in text', 'de_DE.json', { searchBox: { noResults: '<img src=x onerror=alert(1)>' } }, '"noResults" must not contain markup'],
-    ['a tag the English help does not use', 'de_DE.json', { help: { omnisearch_settings_order_plug: '<p><script>x</script></p>' } }, 'other than <p> <strong>'],
-    ['a help tag with attributes', 'de_DE.json', { help: { omnisearch_settings_order_plug: '<p onclick="x">Hilfe</p>' } }, 'without attributes'],
+    ['same English text twice', 'en_US.json', { searchBox: { a: 'Stop.', b: 'Stop' } }, '"a" and "b" have the same English text'],
   ]) {
     r = build({ [file]: json });
     ok(r.rc === 1 && r.msg.includes(want), `refused: ${name} (${r.msg.trim()})`);

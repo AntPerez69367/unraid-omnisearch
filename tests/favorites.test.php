@@ -25,6 +25,8 @@ echo "# ids\n";
 ok(omni_fav_valid('container:plex'), 'container id');
 ok(omni_fav_valid('share:media'), 'any source type, as in the README example');
 ok(!omni_fav_valid('page:../etc'), 'path traversal refused');
+ok(omni_fav_valid('vm:Windows 11 (Gaming)') && omni_fav_valid('share:Café'), 'VM and share names with other characters');
+ok(!omni_fav_valid("vm:a\nb") && !omni_fav_valid('vm: x') && !omni_fav_valid("vm:\xff"), 'control characters, a leading space and bad UTF-8 refused');
 ok(!omni_fav_valid('Page:SMB') && !omni_fav_valid(':SMB') && !omni_fav_valid('page:'), 'malformed ids refused');
 
 echo "# load\n";

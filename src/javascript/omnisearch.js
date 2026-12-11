@@ -3,6 +3,7 @@
   const cfg = window.omnisearchConfig || {};
   const MAX_RESULTS = 12;
   const DOCKER_EVENTS = '/plugins/dynamix.docker.manager/include/Events.php';
+  const VM_AJAX = '/plugins/dynamix.vm.manager/include/VMajax.php';
   const SETTINGS_URL = '/Settings/Omnisearch';
   const FAVORITES_URL = '/plugins/omnisearch/include/favorites.php';
   // localStorage, not the flash drive: this changes on every use and would wear the flash.
@@ -67,8 +68,11 @@
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items, favorites, unavailable, savedAt: Date.now() })); }
     catch (e) {}
   }
-  // A request that started before a change may predate it: wait for it, then ask again.
-  const reloadIndex = () => loading ? loading.then(() => loadIndex()) : loadIndex();
+  // Names, descriptions, icons and links come from container templates, VM definitions and plugins.
+  // Text is only set with .text(); links and icons must pass these checks.
+  const safeUrl = url => typeof url === 'string' && (/^https?:\/\//i.test(url) || /^\/(?![\/\\])/.test(url)) ? url : null;
+  const safeImage = src => typeof src === 'string' && (/^data:image\/(png|gif|jpeg|webp);/i.test(src) || safeUrl(src)) ? src : null;
+  const safeIconClass = icon => /^(fa|icon)-[A-Za-z0-9-]+$/.test(icon || '') ? icon : null;
   const parseJSON = res => { try { return (typeof res === 'string' ? JSON.parse(res) : res) || {}; } catch (e) { return {}; } };
   readCache();
   confirmed = favorites;
@@ -124,7 +128,7 @@
     }
     return s;
   }
-  const TYPE_BOOST = { container: 50, page: 0 };
+  const TYPE_BOOST = { container: 50, vm: 50, share: 30, disk: 30, user: 20 };
   function search(query) {
     query = query.trim();
     if (!query) return [];
@@ -140,7 +144,7 @@
   function favoriteItems() {
     return favorites.map(id => byId[id] || {
       type: 'missing', id, title: id.slice(id.indexOf(':') + 1), icon: 'fa-question-circle-o',
-      subtitle: unavailable.includes(id.slice(0, id.indexOf(':'))) ? t('dockerStopped') : t('missing'), actions: [],
+      subtitle: unavailable.includes(id.slice(0, id.indexOf(':'))) ? t(id.slice(0, id.indexOf(':')) + 'Unavailable') : t('missing'), actions: [],
     });
   }
   function actionsFor(it) { return it.type === 'missing' ? [] : it.actions; }
@@ -194,28 +198,39 @@
     return loadRecent().filter(id => byId[id] && !(SHOW_FAV && isFav(id))).slice(0, RECENT_SHOW).map(id => byId[id]);
   }
 
-  function dockerEvent(action, it) {
-    setStatus(t(action + 'Wait', it.title), true);
-    return $.post(DOCKER_EVENTS, { action, container: it.cid }).then(res => {
-      // Events.php answers {success: true}, or an error message in either success or error.
-      const r = parseJSON(res);
-      setStatus(r.success === true ? t(action + 'Done', it.title)
-        : t('dockerMessage', it.title, r.error || r.success || t('unknownResponse')));
-      return reloadIndex().then(() => rerender());
-    }, () => setStatus(t(action + 'Failed', it.title)));
+  // Sends a command, shows its result, then refreshes the list. reply: the server's answer => true or an error message.
+  function command(a, it, url, data, reply, done) {
+    const msg = a.msg || a.id;
+    setStatus(t(msg + 'Wait', it.title), true);
+    return $.post(url, data).then(res => {
+      const r = parseJSON(res), result = reply(r);
+      setStatus(result === true ? t(msg + 'Done', it.title) : t('commandMessage', it.title, result || t('unknownResponse')));
+      if (done) done(result === true, r);
+      return loadIndex(true).then(() => rerender());
+    }, () => { setStatus(t(msg + 'Failed', it.title)); if (done) done(false, {}); });
   }
-  function run(it, actionId) {
+  // Events.php answers {success: true}, or an error message in either success or error.
+  const dockerEvent = (a, it) => command(a, it, DOCKER_EVENTS, { action: a.docker, container: it.cid }, r => r.success === true || r.error || r.success);
+  function vmEvent(a, it) {
+    // Opened now, while the click still counts as the user's: a window opened after the reply is blocked.
+    const win = a.vm === 'domain-start-console' ? window.open('', '_blank') : null;
+    return command(a, it, VM_AJAX, { action: a.vm, uuid: it.uuid }, r => r.success === true || r.error, (ok, r) => {
+      if (win && ok && safeUrl(r.vmrcurl)) win.location.href = r.vmrcurl;
+      else if (win) win.close();
+      if (a.vm === 'domain-start-console' && ok && !win) setStatus(t('popupBlocked', it.title));
+    });
+  }
+  function run(it, a) {
     addRecent(it);
-    switch (actionId) {
-      case 'open':    close(); location.assign(it.url); break;
-      case 'webui':   close(); window.open(it.url, '_blank', 'noopener'); break;
-      case 'docker':  close(); location.assign('/Docker'); break;
-      case 'logs':    close(); openTerminal('docker', it.title, '.log'); break;
-      case 'console': close(); openTerminal('docker', it.title, it.shell || 'sh'); break;
-      case 'start': case 'restart': dockerEvent(actionId, it); break;
-      case 'stop':
-        if (confirm(t('stopConfirm', it.title))) dockerEvent('stop', it);
-        break;
+    if (a.confirm && !confirm(t(a.confirm, it.title))) return;
+    if (a.docker) dockerEvent(a, it);
+    else if (a.vm) vmEvent(a, it);
+    else if (a.terminal) { if (a.terminal[0] === 'docker') { close(); openTerminal(...a.terminal.map(String)); } }
+    else {
+      const url = safeUrl(a.url || it.url);
+      if (!url) return console.warn('omnisearch: link refused', a.url || it.url);
+      close();
+      if (a.newTab) window.open(url, '_blank', 'noopener'); else location.assign(url);
     }
   }
 
@@ -273,8 +288,9 @@
     const $li = $('<li class="omni-item" role="option">').toggleClass('omni-selected', i === selected)
       .toggleClass('omni-missing', it.type === 'missing');
     const $icon = $('<span class="omni-icon">');
-    if (it.icon && it.icon.startsWith('fa-')) $icon.append($('<i class="fa">').addClass(it.icon));
-    else if (it.icon) $icon.append($('<img alt="">').attr('src', it.icon));
+    const iconClass = safeIconClass(it.icon), image = !iconClass && safeImage(it.icon);
+    if (iconClass) $icon.append($('<i>').addClass(iconClass.startsWith('fa-') ? 'fa ' + iconClass : iconClass));
+    else if (image) $icon.append($('<img alt="">').attr('src', image));
     const $text = $('<span class="omni-text">')
       .append($('<span class="omni-title">').text(it.title))
       .append($('<span class="omni-sub">').text(it.subtitle || ''));
@@ -289,10 +305,10 @@
       const $acts = $('<span class="omni-actions">');
       acts.forEach((a, ai) => $acts.append(
         $('<button type="button" class="omni-action">').text(a.label).toggleClass('omni-active', ai === actionSel)
-          .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); run(it, a.id); })));
+          .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); run(it, a); })));
       $text.append($acts);
     }
-    return $li.on('mousedown', e => { e.preventDefault(); if (acts.length) run(it, acts[0].id); });
+    return $li.on('mousedown', e => { e.preventDefault(); if (acts.length) run(it, acts[0]); });
   }
 
   function render(query) {
@@ -332,7 +348,7 @@
         e.preventDefault(); actionSel = Math.min(actionSel + 1, acts.length - 1); break;
       case 'ArrowLeft': if (!it || actionSel === 0) return;
         e.preventDefault(); actionSel--; break;
-      case 'Enter': e.preventDefault(); if (it && acts.length) run(it, acts[actionSel].id); return;
+      case 'Enter': e.preventDefault(); if (it && acts.length) run(it, acts[actionSel]); return;
       default: return;
     }
     render($input.val());

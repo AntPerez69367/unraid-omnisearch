@@ -2,89 +2,97 @@
 $docroot ??= ($_SERVER['DOCUMENT_ROOT'] ?: '/usr/local/emhttp');
 header('Content-Type: application/json');
 require_once __DIR__ . '/lib-favorites.php';
+require_once __DIR__ . '/lib-sources.php';
 
-function omni_page_headers(string $docroot): array {
-  $pages = [];
-  foreach (glob("$docroot/plugins/*/*.page") as $file) {
-    $info = @parse_ini_string(explode("\n---", file_get_contents($file), 2)[0]) ?: [];
-    $menu = strtok(trim($info['Menu'] ?? ''), ' ');
-    $pages[basename($file, '.page')] = ['menu' => $menu === false ? '' : explode(':', $menu)[0], 'title' => $info['Title'] ?? ''];
-  }
-  return $pages;
+// The state that webGui/template.php loads. Page Cond= expressions and Menu= keys read these globals.
+require_once "$docroot/webGui/include/Helpers.php";
+extract(parse_plugin_cfg('dynamix', true));
+foreach (['devs', 'disks', 'sec', 'sec_nfs', 'shares', 'users'] as $omniIni) $$omniIni = (array)@parse_ini_file("$docroot/state/$omniIni.ini", true);
+$var = (array)@parse_ini_file("$docroot/state/var.ini");
+$pools = pools_filter($disks);
+$pool_devices = false;
+foreach ($pools as $omniPool) $pool_devices |= _var($disks[$omniPool], 'devices') != '';
+$name = '';
+
+require_once "$docroot/webGui/include/PageBuilder.php";
+$site = [];
+build_pages("$docroot/webGui/*.page");
+foreach (glob("$docroot/plugins/*", GLOB_ONLYDIR) as $omniPlugin)
+  if (basename($omniPlugin) !== 'dynamix') build_pages("$omniPlugin/*.page");
+
+// As find_pages() in PageBuilder.php: Menu="$display['users'] Tasks:3" means $display['users'], else Tasks.
+function omni_menu(array $page): string {
+  $tokens = preg_split('/\s+/', trim($page['Menu'] ?? ''));
+  $menu = match (($tokens[0] ?? '')[0] ?? '') {
+    '' => '',
+    '$' => get_ini_key($tokens[0], $tokens[1] ?? ''),
+    '/' => get_file_key($tokens[0], $tokens[1] ?? ''),
+    default => $tokens[0],
+  };
+  return explode(':', (string)$menu)[0];
 }
-$omniHeaders = omni_page_headers($docroot);
+// page_enabled() echoes a <script> when a Cond fails to evaluate.
+function omni_page_enabled(array $page): bool {
+  ob_start();
+  try { return page_enabled($page); } finally { ob_end_clean(); }
+}
+$omniTree = omni_page_tree(array_filter(array_map('omni_menu', $site), 'strlen'));
+
 // Translations.php loads languages/<locale>/<level>.txt for each URI level: ours, and every tab's, for the page titles.
-$omniTabs = array_keys(array_filter($omniHeaders, fn($p) => $p['menu'] === 'Tasks'));
+$omniTabs = array_keys(array_filter($omniTree, fn($n, $name) => $n['root'] === $name, ARRAY_FILTER_USE_BOTH));
 $_SERVER['REQUEST_URI'] = implode('/', array_map('strtolower', array_merge(['omnisearch'], $omniTabs)));
 require_once "$docroot/webGui/include/Translations.php";
 
 $omniDocker = is_file('/var/run/dockerd.pid');
-// File scope: DockerClient.php defines globals ($dockerManPaths, ...) that its methods rely on.
+$omniLibvirt = is_file('/var/run/libvirt/libvirtd.pid');
+// File scope: both define globals ($dockerManPaths, $lv, $domain_cfg, ...) that their functions rely on.
 if ($omniDocker) require_once "$docroot/plugins/dynamix.docker.manager/include/DockerClient.php";
+if ($omniLibvirt) require_once "$docroot/plugins/dynamix.vm.manager/include/libvirt_helpers.php";
 
-function omni_pages(string $docroot): array {
-  global $omniHeaders;
-  $menuOf = array_map(fn($p) => $p['menu'], $omniHeaders); $titleOf = [];
-  foreach ($omniHeaders as $name => $p) {
-    if ($p['title'] !== '') $titleOf[$name] = $p['title'];
-    elseif ($p['menu'] === 'Tasks') $titleOf[$name] = $name;   // top-level tabs have no Title
-  }
-  $rootOf = function ($name) use ($menuOf) {
-    for ($i = 0, $cur = $name; $i < 8 && isset($menuOf[$cur]); $i++) {
-      if ($menuOf[$cur] === 'Tasks') return $cur;
-      $cur = $menuOf[$cur];
+// As VMMachines.php builds the console link and the VMs tab menu.
+function omni_vm_list(): array {
+  global $lv, $domain_cfg;
+  if (!isset($lv) || !$lv->enabled()) throw new RuntimeException('libvirt is not connected');
+  $web = in_array($domain_cfg['CONSOLE'] ?? 'web', ['web', 'both'], true);
+  $vms = [];
+  foreach ($lv->get_domains() ?: [] as $vm) {
+    $res = $lv->get_domain_by_name($vm);
+    $state = $lv->domain_state_translate($lv->domain_get_info($res)['state']);
+    $port = $lv->domain_get_vnc_port($res);
+    $protocol = $lv->domain_get_vmrc_protocol($res);
+    $console = '';
+    if ($web && in_array($protocol, ['vnc', 'spice'], true)) {
+      if ($state !== 'running') $console = $port != 0 || $lv->domain_get_vmrc_autoport($res) ? 'available' : '';
+      elseif ($port > 0) {
+        $console = autov("/plugins/dynamix.vm.manager/$protocol.html", true) . ($protocol === 'vnc' ? '&resize=scale' : '')
+          . '&autoconnect=true&host=' . urlencode($_SERVER['HTTP_HOST'] ?? '')
+          . ($protocol === 'spice' ? '&vmname=' . urlencode($vm) . "&port=/wsproxy/$port/" : '&port=&path=/wsproxy/' . $lv->domain_get_ws_port($res) . '/');
+      }
     }
-    return null;
-  };
-  $items = [];
-  foreach ($titleOf as $name => $title) {
-    $menu = $menuOf[$name];
-    if ($menu === '' || in_array($menu, ['Buttons', 'xmenu'])) continue;
-    $root = $rootOf($name);
-    if ($root === null) continue;
-    $url = $root === $name ? "/$name" : "/$root/$name";
-    $parent = ($menu !== 'Tasks' && isset($titleOf[$menu])) ? $titleOf[$menu] : $root;
-    $local = omni_tr($title);
-    $items[] = [
-      'type' => 'page', 'id' => "page:$name", 'title' => $local,
-      'subtitle' => $root === $name ? omni_t('tab') : omni_tr($parent), 'icon' => 'fa-file-o',
-      'url' => $url, 'actions' => [['id' => 'open', 'label' => omni_t('open')]],
-    ] + ($local !== $title ? ['en' => $title] : []);
+    $icon = (string)$lv->domain_get_icon_url($res);
+    if (!str_ends_with($icon, '.png') && !str_starts_with($icon, 'icon-')) $icon = "fa-$icon";
+    $vms[] = ['name' => $vm, 'uuid' => $lv->domain_get_uuid($res), 'state' => $state, 'icon' => $icon,
+              'description' => (string)$lv->domain_get_description($res), 'console' => $console];
   }
-  return $items;
+  return $vms;
 }
 
-function omni_containers(string $docroot): array {
-  $client = new DockerClient();
-  $info = (new DockerTemplates())->getAllInfo();   // resolves [IP]/[PORT] WebUI placeholders and icons
-  $items = [];
-  foreach ($client->getDockerContainers() as $ct) {
-    $name = $ct['Name']; $i = $info[$name] ?? [];
-    $running = !empty($ct['Running']);
-    $url = $i['url'] ?? '';
-    if (!preg_match('#^https?://#i', $url)) $url = '';
-    $ids = array_merge($running && $url ? ['webui' => 'openWebui'] : [], ['logs' => 'logs'],
-      $running ? ['console' => 'console', 'restart' => 'restart', 'stop' => 'stop'] : ['start' => 'start'], ['docker' => 'showDocker']);
-    $actions = [];
-    foreach ($ids as $id => $label) $actions[] = ['id' => $id, 'label' => omni_t($label)];
-    $items[] = [
-      'type' => 'container', 'id' => "container:$name", 'title' => $name,
-      'subtitle' => $ct['Image'], 'icon' => $i['icon'] ?? '', 'url' => $url,
-      'cid' => $ct['Id'], 'state' => $running ? 'running' : 'stopped', 'shell' => $i['shell'] ?? 'sh',
-      'actions' => $actions,
-    ];
-  }
-  return $items;
-}
-
+$omniUrl = fn($page, $default) => omni_page_url($omniTree, $page, $default);
 // The browser keeps its cached items of a "failed" type.
-$sources = ['container' => 'omni_containers', 'page' => 'omni_pages'];
-$unavailable = $omniDocker ? [] : ['container'];
+$sources = [
+  'container' => fn() => omni_containers((new DockerClient())->getDockerContainers(), (new DockerTemplates())->getAllInfo()),
+  'vm' => fn() => omni_vms(omni_vm_list(), $omniUrl('VMs', '/VMs')),
+  'share' => fn() => omni_shares($shares, $omniUrl('Shares', '/Shares')),
+  'disk' => fn() => omni_disks($disks, $pools, $omniUrl('Main', '/Main')),
+  'user' => fn() => omni_users($users, $omniUrl('Users', '/Users')),
+  'page' => fn() => omni_pages($site, $omniTree, 'omni_page_enabled'),
+];
+$unavailable = array_merge($omniDocker ? [] : ['container'], $omniLibvirt ? [] : ['vm']);
 $items = []; $failed = [];
 foreach ($sources as $type => $source) {
   if (in_array($type, $unavailable, true)) continue;
-  try { $items = array_merge($items, $source($docroot)); }
-  catch (Throwable $e) { $failed[] = $type; error_log("omnisearch: $source failed: " . $e->getMessage()); }
+  try { $items = array_merge($items, $source()); }
+  catch (Throwable $e) { $failed[] = $type; error_log("omnisearch: the $type source failed: " . $e->getMessage()); }
 }
 try { $favorites = omni_fav_load(); $favError = null; }
 catch (OmniFavError $e) { $favorites = null; $favError = $e->getMessage(); }

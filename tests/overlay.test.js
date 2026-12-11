@@ -27,7 +27,8 @@ function boot({ cache, recent, cfg = {} } = {}) {
   const server = { index: [], favGets: [], posts: [] };
   $.getJSON = url => { const d = $.Deferred(); (url === '/idx' ? server.index : server.favGets).push(d); return d.promise(); };
   $.post = (url, data) => { const d = $.Deferred(); server.posts.push({ url, data, d }); return d.promise(); };
-  w.opened = []; w.open = url => w.opened.push(url);
+  w.opened = []; w.open = url => { w.opened.push(url); return w.popupBlocked ? null : (w.popup = { location: {}, closed: false, close() { this.closed = true; } }); };
+  w.terminals = []; w.openTerminal = (...args) => w.terminals.push(args);
   w.confirmAnswer = true; w.confirm = () => w.confirmAnswer;
   w.omnisearchConfig = Object.assign({ hotkey: 'ctrl+space', index: '/idx', favorites: true, recent: true, order: ['favorites', 'recent'], strings: STRINGS }, cfg);
   w.eval(fs.readFileSync(OMNI, 'utf8'));
@@ -49,7 +50,12 @@ function boot({ cache, recent, cfg = {} } = {}) {
   return t;
 }
 const item = (id, title, extra = {}) => Object.assign({ type: id.split(':')[0], id, title, subtitle: '', icon: 'fa-file-o', url: '/x', actions: [{ id: 'open', label: 'Open' }] }, extra);
-const CT_ACTIONS = [{ id: 'webui', label: 'Open WebUI' }, { id: 'logs', label: 'Logs' }, { id: 'restart', label: 'Restart' }, { id: 'stop', label: 'Stop' }];
+const CT_ACTIONS = [{ id: 'webui', label: 'Open WebUI', url: 'http://p', newTab: true }, { id: 'logs', label: 'Logs', terminal: ['docker', 'plex', '.log'] },
+                    { id: 'restart', label: 'Restart', docker: 'restart' }, { id: 'stop', label: 'Stop', docker: 'stop', confirm: 'stopConfirm' }];
+const VM = (state, actions) => item('vm:Win 11', 'Win 11', { state, uuid: 'u-1', actions });
+const VM_RUNNING = VM('running', [{ id: 'vmConsole', label: 'Console', url: '/vnc.html', newTab: true },
+  { id: 'vmStop', label: 'Stop', vm: 'domain-stop', confirm: 'vmStopConfirm' }, { id: 'vmForceStop', label: 'Force stop', vm: 'domain-destroy', confirm: 'vmForceStopConfirm' }]);
+const VM_STOPPED = VM('stopped', [{ id: 'vmStart', label: 'Start', vm: 'domain-start' }, { id: 'vmStartConsole', label: 'Start with console', vm: 'domain-start-console', msg: 'vmStart' }]);
 const ITEMS = [item('container:plex', 'plex', { state: 'running', cid: 'abc123', url: 'http://p', actions: CT_ACTIONS }),
                item('container:sonarr', 'sonarr'), item('page:SMB', 'SMB'), item('page:Shares', 'Shares')];
 const index = (favorites, extra = {}) => Object.assign({ items: ITEMS, favorites, failed: [], unavailable: [] }, extra);
@@ -100,6 +106,13 @@ test('Docker stopped: a container favorite says so', async () => {
   t.w.omnisearch.open();
   await t.answer(t.server.index[0], index(['container:plex'], { items: ITEMS.filter(i => i.type === 'page'), unavailable: ['container'] }));
   eq(t.w.document.querySelector('#omnisearch .omni-sub').textContent, 'Docker is not running.', 'subtitle');
+});
+
+test('VM service stopped: a VM favorite says so', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: ['vm:Win 11'] } });
+  t.w.omnisearch.open();
+  await t.answer(t.server.index[0], index(['vm:Win 11'], { unavailable: ['vm'] }));
+  eq(t.w.document.querySelector('#omnisearch .omni-sub').textContent, 'The VM service is not running.', 'subtitle');
 });
 
 test('an unreadable favorites file keeps the shown favorites and reports the error', async () => {
@@ -305,6 +318,73 @@ test('container actions: an error message in "success" is shown', async () => {
   eq(t.status(), 'plex: Container is busy', 'message');
 });
 
+test('container actions: Logs opens a terminal', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('plex'); t.key('ArrowRight'); t.key('Enter');
+  eq(t.w.terminals, [['docker', 'plex', '.log']], 'terminal');
+});
+
+test('VM actions: start posts the uuid to VMajax and reports the result', async () => {
+  const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('win'); t.key('Enter');
+  eq({ url: t.server.posts[0].url, data: t.server.posts[0].data }, { url: '/plugins/dynamix.vm.manager/include/VMajax.php', data: { action: 'domain-start', uuid: 'u-1' } }, 'request');
+  eq(t.status(), 'Win 11: Omnisearch starts the VM. Wait.', 'wait message');
+  await t.answer(t.server.posts[0].d, { success: true, state: 'running' });
+  eq(t.status(), 'Win 11: The VM started.', 'done message');
+  ok(t.server.index.length === 1, 'refresh after the action');
+});
+
+test('VM actions: libvirt error is shown', async () => {
+  const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('win'); t.key('Enter');
+  await t.answer(t.server.posts[0].d, { error: 'Requested operation is not valid: PCI device in use' });
+  eq(t.status(), 'Win 11: Requested operation is not valid: PCI device in use', 'message');
+});
+
+test('VM actions: start with console opens the window at once, then points it to the console', async () => {
+  const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  eq(t.w.opened, [''], 'window opened during the key press');
+  eq(t.server.posts[0].data.action, 'domain-start-console', 'request');
+  await t.answer(t.server.posts[0].d, { success: true, vmrcurl: '/plugins/dynamix.vm.manager/vnc.html?x' });
+  eq(t.w.popup.location.href, '/plugins/dynamix.vm.manager/vnc.html?x', 'console loaded');
+  eq(t.status(), 'Win 11: The VM started.', 'status uses the start strings');
+  t.w.omnisearch.open(); t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  await t.answer(t.server.posts[1].d, { success: true, vmrcurl: 'javascript:alert(1)' });
+  ok(t.w.popup.closed, 'a reply that is not a console link closes the window');
+});
+
+test('VM actions: a failed start with console closes the empty window; a blocked one is reported', async () => {
+  let t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  await t.answer(t.server.posts[0].d, { error: 'no' });
+  ok(t.w.popup.closed, 'window closed');
+  t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  t.w.popupBlocked = true;
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  await t.answer(t.server.posts[0].d, { success: true, vmrcurl: '/x' });
+  ok(/blocked the console window/.test(t.status()), 'message: ' + t.status());
+});
+
+test('VM actions: Console opens a new tab; stop and force stop ask first', async () => {
+  const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
+  let asked = [];
+  t.w.confirm = q => { asked.push(q); return false; };
+  t.w.omnisearch.open();
+  t.type('win'); t.key('Enter');
+  eq(t.w.opened, ['/vnc.html'], 'console');
+  t.w.omnisearch.open(); t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  t.key('ArrowRight'); t.key('Enter');
+  ok(t.server.posts.length === 0, 'nothing sent without confirmation');
+  ok(asked[0] === 'Stop the Win 11 VM?' && /without a shutdown/.test(asked[1]), 'questions: ' + JSON.stringify(asked));
+});
+
 test('recent: records opened items, leaves out favorites, Clear empties it', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] } });
   t.w.omnisearch.open();
@@ -333,6 +413,43 @@ test('ArrowRight on a row without actions keeps a valid action', async () => {
   eq(t.w.opened, ['http://p'], 'Enter runs the first action once the item is back');
 });
 
+/* names, links and icons from containers, VMs and plugins */
+
+test('a hostile name or description is shown as text, not markup', async () => {
+  const evil = '<img src=x onerror="window.pwned=1">';
+  const t = boot({ cache: { items: [item('vm:' + evil, evil, { subtitle: evil })], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('img');
+  eq(t.titles(), [evil], 'title as text');
+  ok(!t.w.document.querySelector('#omnisearch .omni-text img') && !t.w.pwned, 'no element created');
+});
+
+test('links that are not http(s) or a path on this server are refused', async () => {
+  const urls = ['javascript:alert(1)', ' javascript:alert(1)', 'data:text/html,<script>1</script>', '//evil.example/x', '/\\evil.example'];
+  const t = boot({ cache: { items: urls.map((url, i) => item('container:c' + i, 'c' + i, { actions: [{ id: 'webui', label: 'Open WebUI', url, newTab: true }] })), favorites: [] } });
+  const warn = console.warn; console.warn = () => {};
+  t.w.omnisearch.open();
+  urls.forEach((u, i) => { t.type('c' + i); t.key('Enter'); });
+  console.warn = warn;
+  eq(t.w.opened, [], 'nothing opened');
+});
+
+test('icons: only images and plain icon classes', async () => {
+  const icons = ['javascript:alert(1)', 'fa-x" onmouseover="x', 'fa-a fa-spin evil', 'data:image/svg+xml,<svg onload=alert(1)>', 'fa-windows', '/plugins/x.png'];
+  const t = boot({ cache: { items: icons.map((icon, i) => item('vm:v' + i, 'v' + i, { icon })), favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('v');
+  const shown = [...t.w.document.querySelectorAll('#omnisearch .omni-icon')].map(e => e.innerHTML);
+  eq(shown, ['', '', '', '', '<i class="fa fa-windows"></i>', '<img alt="" src="/plugins/x.png">'], 'icons');
+});
+
+test('only the Docker terminal can be opened', async () => {
+  const t = boot({ cache: { items: [item('container:x', 'x', { actions: [{ id: 'logs', label: 'Logs', terminal: ['ttyd', 'x', '/'] }] })], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('x'); t.key('Enter');
+  eq(t.w.terminals, [], 'refused');
+});
+
 /* translation */
 
 test('translated strings are used, with placeholders filled', async () => {
@@ -356,15 +473,8 @@ test('a translated page title is also found by its English name', async () => {
 
 test('every string key the script uses exists in en_US.json', async () => {
   const src = fs.readFileSync(OMNI, 'utf8');
-  // Every whole-key literal in a t(...) call, also in a ternary; not the parts of a built key ('Wait' in action + 'Wait').
-  // The arguments of each t( ... ) call, to its matching parenthesis.
-  const calls = [...src.matchAll(/\bt\(/g)].map(m => {
-    let depth = 1, i = m.index + m[0].length;
-    for (; i < src.length && depth; i++) depth += src[i] === '(' ? 1 : src[i] === ')' ? -1 : 0;
-    return src.slice(m.index + m[0].length, i - 1);
-  });
-  const used = calls.flatMap(args => [...args.matchAll(/(?<![+]\s*)'([A-Za-z]+)'(?!\s*\+)/g)].map(m => m[1]))
-    .concat(...['start', 'stop', 'restart'].map(a => [a + 'Wait', a + 'Done', a + 'Failed']), 'running', 'stopped');
+  // Keys built at run time (states, Unavailable, the server's confirm and msg keys) are checked in sources.test.php.
+  const used = [...src.matchAll(/\bt\('([A-Za-z]+)'/g)].map(m => m[1]).concat('running', 'stopped', 'paused');
   eq(used.filter(k => !(k in STRINGS)), [], 'missing keys');
 });
 

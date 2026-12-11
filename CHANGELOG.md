@@ -8,8 +8,11 @@ plugin versions as text. Each release's section becomes its change notes in Unra
 Initial release. Requires Unraid 7.0.0 or later.
 
 - Global search on every webGui page: push Ctrl+Space to open a search box, type, and push Enter.
-- Searches Docker containers and webGui pages. A translated page is also found by its English name.
+- Searches Docker containers, VMs, user shares, array disks and pools, users, and webGui pages. A translated page
+  is also found by its English name. Pages that Unraid hides from its menu are not found.
 - Container actions from the search box: Open WebUI, Logs, Console, Start, Stop, Restart, and Show in Docker tab.
+- VM actions: Console, Start, Start with console, Stop, Restart, Pause, Resume, Force stop, Edit, and Show in VMs tab.
+- Shares and disks: open the settings or device page, or browse the files. Users: open the Edit User page.
 - Favorites: click the star on a result. Push Alt+↑ or Alt+↓ to move a favorite. Favorites are saved on the
   flash drive, so all browsers show the same list. The first list comes from Unraid's Favorites tab.
 - Recent: the last 5 items that you opened, saved in the browser.
