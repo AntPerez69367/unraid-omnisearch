@@ -1,0 +1,60 @@
+<?xml version="1.0" standalone="yes"?>
+<!DOCTYPE PLUGIN [
+<!ENTITY name      "omnisearch">
+<!ENTITY author    "AntPerez69367">
+<!ENTITY version   "2026.12.11">
+<!ENTITY sha256    "80a7849c59f7a31c27ec6563c12df06311a94bd6d20ff4e8a9162e9de56d3135">
+<!ENTITY gitURL    "https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main">
+<!ENTITY pluginURL "&gitURL;/&name;.plg">
+<!ENTITY pkgURL    "https://github.com/AntPerez69367/unraid-omnisearch/releases/download/&version;/&name;-&version;.txz">
+<!ENTITY pkg       "/boot/config/plugins/&name;/&name;-&version;.txz">
+]>
+<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" icon="search" min="7.0.0">
+
+<CHANGES>
+###&version;
+Initial release. Installs on Unraid 7.0.0 or later; tested on Unraid 7.3.4. Bug reports are accepted for 7.3.4 and later.
+
+- Global search on every webGui page: push Ctrl+Space to open a search box, type, and push Enter.
+- Searches Docker containers, VMs, user shares, array disks and pools, users, and webGui pages. A translated page
+  is also found by its English name. Pages that Unraid hides from its menu are not found.
+- Container actions from the search box: Open WebUI, Logs, Console, Start, and Stop.
+- VM actions: Console, Start, Start with console, Stop, Force stop, Resume (a paused VM), and Edit.
+- Shares and disks: open the settings or device page, or browse the files. Users: open the Edit User page.
+- Favorites: click the star on a result. Push Alt+↑ or Alt+↓ to move a favorite. Favorites are saved on the
+  flash drive, so all browsers show the same list. The first list comes from Unraid's Favorites tab.
+- Recent: the last 5 items that you opened, saved in the browser.
+- Settings (Settings → User Utilities → Omnisearch): the keyboard shortcut, with warnings for shortcuts that
+  replace a browser or Unraid function; which lists show when the search box is empty, and their order.
+- The search box opens at once from a browser cache, and gets the current data in the background.
+- Colours follow the Unraid theme (white, black, azure, and gray).
+- Ready for translation.
+</CHANGES>
+
+<FILE Run="/bin/bash">
+<INLINE>
+find /boot/config/plugins/&name;/ -name '&name;-*.txz' ! -name '&name;-&version;.txz' -delete 2>/dev/null
+exit 0
+</INLINE>
+</FILE>
+
+<FILE Name="&pkg;" Run="upgradepkg --install-new">
+<URL>&pkgURL;</URL>
+<SHA256>&sha256;</SHA256>
+</FILE>
+
+<FILE Run="/bin/bash">
+<INLINE>
+echo "&name; &version; installed. Press Ctrl+Space on any webGui page."
+</INLINE>
+</FILE>
+
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+removepkg &pkg;
+rm -rf /usr/local/emhttp/plugins/&name; /boot/config/plugins/&name;
+rm -f /usr/local/emhttp/languages/*/&name;.txt /usr/local/emhttp/languages/*/&name;.dot /var/run/&name;-favorites.lock
+</INLINE>
+</FILE>
+
+</PLUGIN>
