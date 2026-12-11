@@ -18,7 +18,7 @@ const test = (name, fn) => tests.push([name, fn]);
 function boot({ cache, recent, cfg = {} } = {}) {
   const dom = new JSDOM('<!DOCTYPE html><body></body>', { url: 'http://tower.local/Dashboard', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
-  if (cache) w.localStorage.setItem('omnisearch.index.v1', JSON.stringify(cache));
+  if (cache) w.localStorage.setItem('omnisearch.index.v2', JSON.stringify(cache));
   if (recent) w.localStorage.setItem('omnisearch.recent', JSON.stringify(recent));
   w.requestIdleCallback = fn => w.setTimeout(fn, 0);
   w.eval(fs.readFileSync(JQ, 'utf8'));
@@ -38,7 +38,7 @@ function boot({ cache, recent, cfg = {} } = {}) {
     titles: () => [...w.document.querySelectorAll('#omnisearch .omni-item .omni-title')].map(e => e.textContent),
     selected: () => (q('#omnisearch .omni-item.omni-selected .omni-title') || {}).textContent,
     status: () => q('#omnisearch .omni-status').textContent,
-    cached: () => JSON.parse(w.localStorage.getItem('omnisearch.index.v1') || 'null'),
+    cached: () => JSON.parse(w.localStorage.getItem('omnisearch.index.v2') || 'null'),
     key: (k, extra = {}) => q('#omnisearch .omni-input').dispatchEvent(new w.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true }, extra))),
     type: text => { const i = q('#omnisearch .omni-input'); i.value = text; i.dispatchEvent(new w.Event('input', { bubbles: true })); },
     star: i => w.document.querySelectorAll('#omnisearch .omni-star')[i].dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true })),

@@ -51,7 +51,7 @@
       MODS.every(m => e[m + 'Key'] === hotkey[m]);
   }
 
-  const CACHE_KEY = 'omnisearch.index.v1';
+  const CACHE_KEY = 'omnisearch.index.v2';
   function setIndex(newItems, newFavorites, newUnavailable) {
     items = newItems;
     byId = Object.fromEntries(items.map(it => [it.id, it]));
