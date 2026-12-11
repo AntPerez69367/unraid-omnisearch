@@ -1,0 +1,65 @@
+# Push a version tag on main to release, for example:
+#   git tag -a 2026.12.11 -m "- Added X" && git push origin 2026.12.11
+# The tag message becomes the change notes. The workflow tests, builds, publishes a GitHub Release
+# with the package, then commits the new omnisearch.plg to main, where Unraid checks for updates.
+name: Release
+
+on:
+  push:
+    tags: ['[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # The repository uses SHA-256 object names; check out with git directly instead of relying on
+      # actions/checkout to support them.
+      - name: Check out
+        run: |
+          git init -q --object-format=sha256 -b main .
+          git config "http.https://github.com/.extraheader" "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git remote add origin "https://github.com/$GH_REPO.git"
+          git fetch -q origin "+refs/heads/main:refs/remotes/origin/main" "+refs/tags/$TAG:refs/tags/$TAG"
+          git merge-base --is-ancestor "$TAG" origin/main || { echo "::error::Tag $TAG is not on main."; exit 1; }
+          git checkout -q "$TAG"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test
+        working-directory: tests
+        run: |
+          php --version | head -1
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: Build
+        run: |
+          git tag -l --format='%(contents)' "$TAG" > "$RUNNER_TEMP/changes.md"
+          CHANGES="$(cat "$RUNNER_TEMP/changes.md")" ./build.sh "$TAG"
+
+      - name: Publish the GitHub release
+        run: gh release create "$TAG" archive/omnisearch-"$TAG".txz archive/omnisearch.plg --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/changes.md"
+
+      # After the release, so that omnisearch.plg never points to a package that is not there yet.
+      - name: Commit omnisearch.plg to main
+        run: |
+          cp archive/omnisearch.plg "$RUNNER_TEMP/omnisearch.plg"
+          git checkout -q -B main origin/main
+          cp "$RUNNER_TEMP/omnisearch.plg" omnisearch.plg
+          git add omnisearch.plg
+          git -c user.name="github-actions[bot]" -c user.email="41898299+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Release $TAG"
+          git push -q origin main

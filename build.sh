@@ -1,20 +1,29 @@
 #!/bin/bash
 # Usage: ./build.sh [version]     (default version: today's date, YYYY.MM.DD)
+# Writes archive/omnisearch-<version>.txz and archive/omnisearch.plg. CHANGES (Markdown) fills the
+# plugin's change notes; the release workflow takes it from the tag message.
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME=omnisearch
 AUTHOR="${AUTHOR:-AntPerez69367}"
 REPO="${REPO:-AntPerez69367/unraid-omnisearch}"
 VERSION="${1:-$(date +%Y.%m.%d)}"
+CHANGES="${CHANGES:-- See the release notes on GitHub.}"
+[[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[a-z]?$ ]] || { echo "Version must look like 2026.12.11 or 2026.12.11a" >&2; exit 1; }
 PKG="archive/$NAME-$VERSION.txz"
-
 STAGE=build/stage
-rm -rf "$STAGE"; mkdir -p archive "$STAGE"
+
+rm -rf "$STAGE" archive; mkdir -p archive "$STAGE"
 cp -r src/. "$STAGE/"
-php tools/build-translations.php "$STAGE/usr/local/emhttp/plugins/$NAME"
-find "$STAGE" -type f -name '*.sh' -exec chmod 755 {} +
-tar --owner=root --group=root --mode='u+rwX,go+rX,go-w' -C "$STAGE" -cJf "$PKG" usr
-MD5=$(md5sum "$PKG" | cut -d' ' -f1)
-sed -e "s|@VERSION@|$VERSION|" -e "s|@MD5@|$MD5|" -e "s|@AUTHOR@|$AUTHOR|" -e "s|@REPO@|$REPO|" \
-  "$NAME.plg.in" > "$NAME.plg"
-echo "Built $PKG ($MD5) and $NAME.plg"
+node tools/build-translations.mjs "$STAGE/usr/local/emhttp/plugins/$NAME"
+tar --owner=root --group=root --mode='u+rwX,go+rX,go-w' --sort=name -C "$STAGE" -cJf "$PKG" usr
+SHA256=$(sha256sum "$PKG" | cut -d' ' -f1)
+NAME="$NAME" VERSION="$VERSION" SHA256="$SHA256" AUTHOR="$AUTHOR" REPO="$REPO" CHANGES="$CHANGES" \
+  node -e '
+    const fs = require("fs");
+    const xml = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const env = process.env;
+    let plg = fs.readFileSync(`${env.NAME}.plg.in`, "utf8");
+    for (const k of ["VERSION", "SHA256", "AUTHOR", "REPO"]) plg = plg.split(`@${k}@`).join(env[k]);
+    fs.writeFileSync(`archive/${env.NAME}.plg`, plg.split("@CHANGES@").join(xml(env.CHANGES)));'
+echo "Built $PKG (sha256 $SHA256) and archive/$NAME.plg"

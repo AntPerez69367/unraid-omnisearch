@@ -89,15 +89,20 @@ cd /usr/local/emhttp && DOCUMENT_ROOT=$PWD php /mnt/user/projects/unraid-omnisea
 
 ### Tests
 
-Both suites run on any machine with Node 18+ and PHP 8:
+`npm test` runs anywhere with Node 18+ and PHP 8 (the release workflow runs it before every release):
 
 - `tests/overlay.test.js` runs the real `omnisearch.js` in jsdom against a fake server: cache and refresh,
-  prefill, optimistic favorites and resync, search ranking, hotkeys, container actions, Recent.
-- `tests/favorites.test.php` covers favorites storage (ids, seeding, damaged file, parallel updates) and the list settings.
+  prefill, optimistic favorites and resync, search ranking, hotkeys, container actions, Recent, translated strings.
+- `tests/translations.test.js` covers the translation generator: output, and each refusal.
+- `tests/favorites.test.php` covers favorites storage (ids, seeding, damaged file, parallel updates), the list
+  settings, the settings page text against `en_US.json`, and installing a language file.
+
+`npm run test:unraid` adds two checks that need an Unraid server: Unraid's own `_()` finds every generated
+translation key, and the overlay suite passes with Unraid's jQuery build.
 
 ```bash
 cd tests && npm ci && npm test
-npm run test:unraid-jquery     # on the Unraid server: the overlay suite with Unraid's own jQuery build
+npm run test:unraid            # on the Unraid server
 ```
 
 ### Browser cache
@@ -146,7 +151,7 @@ Omnisearch is ready for translation; it ships in English only.
   and `npm test` checks that they match.
 - To add a language, copy `en_US.json` to `<locale>.json` (for example `de_DE.json`) and translate the values.
   Leave out any key: it shows in English. Keep the `%1`/`%2` placeholders.
-- `build.sh` and `dev-sync.sh` run `tools/build-translations.php`. It writes `include/strings.json` (English) and
+- `build.sh` and `dev-sync.sh` run `tools/build-translations.mjs`. It writes `include/strings.json` (English) and
   `languages/<locale>/omnisearch.txt` (Unraid's format) into the package, and stops on unknown keys, missing
   placeholders, or invalid JSON.
 - Unraid reads translations only from `/usr/local/emhttp/languages/<locale>/`, a folder its language packs own.
@@ -156,11 +161,23 @@ Omnisearch is ready for translation; it ships in English only.
 
 ## Releasing
 
-1. `AUTHOR` and `REPO` at the top of `build.sh` default to this repository (export them to override).
-2. `./build.sh` (version defaults to today, `YYYY.MM.DD`).
-3. Commit `omnisearch.plg` and `archive/omnisearch-<version>.txz`, push to `main`.
-4. Install on any server from Plugins → Install Plugin with
-   `https://raw.githubusercontent.com/<REPO>/main/omnisearch.plg`.
+Releases are built by GitHub Actions (`.github/workflows/release.yml`). On `main`:
+
+```bash
+git tag -a 2026.12.11 -m "- Added X
+- Fixed Y"
+git push origin 2026.12.11
+```
+
+The tag message becomes the change notes. The workflow runs the tests, runs `build.sh`, publishes a GitHub
+Release with the package (`omnisearch-<version>.txz`) and `omnisearch.plg`, then commits `omnisearch.plg` to `main`.
+Unraid installs and updates from `https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/omnisearch.plg`;
+the `.plg` downloads the package from the Release and checks its SHA-256.
+
+- Versions are dates, `YYYY.MM.DD`, with a letter for a second release on one day (`2026.12.11a`).
+- The tag must be on `main`. A tag pushed by mistake: delete the tag and the Release before the next try.
+- `./build.sh [version]` builds locally into `archive/` (Node required); `./install-local.sh` builds and installs it on this server.
+- The repository uses SHA-256 object names, so the workflow checks out with `git` instead of `actions/checkout`.
 
 ## Roadmap
 

@@ -2,10 +2,8 @@
   "name": "omnisearch-tests",
   "private": true,
   "scripts": {
-    "test": "node overlay.test.js && php favorites.test.php",
-    "test:js": "node overlay.test.js",
-    "test:php": "php favorites.test.php",
-    "test:unraid-jquery": "JQUERY=/usr/local/emhttp/webGui/javascript/dynamix.js node overlay.test.js"
+    "test": "node overlay.test.js && node translations.test.js && php favorites.test.php",
+    "test:unraid": "php unraid-keys.test.php && JQUERY=/usr/local/emhttp/webGui/javascript/dynamix.js node overlay.test.js"
   },
   "devDependencies": {
     "jquery": "3.7.1",
