@@ -2,33 +2,26 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "omnisearch">
 <!ENTITY author    "AntPerez69367">
-<!ENTITY version   "2026.12.11">
-<!ENTITY sha256    "80a7849c59f7a31c27ec6563c12df06311a94bd6d20ff4e8a9162e9de56d3135">
+<!ENTITY version   "2026.12.11a">
+<!ENTITY sha256    "ec2f8ac4988b7ac42fc8f3c78ef13339137d69002e872fdeaffd696e2e32f2b2">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main">
 <!ENTITY pluginURL "&gitURL;/&name;.plg">
 <!ENTITY pkgURL    "https://github.com/AntPerez69367/unraid-omnisearch/releases/download/&version;/&name;-&version;.txz">
 <!ENTITY pkg       "/boot/config/plugins/&name;/&name;-&version;.txz">
 ]>
-<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" icon="search" min="7.0.0">
+<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" support="https://github.com/AntPerez69367/unraid-omnisearch/issues" icon="search" min="7.0.0">
 
 <CHANGES>
 ###&version;
-Initial release. Installs on Unraid 7.0.0 or later; tested on Unraid 7.3.4. Bug reports are accepted for 7.3.4 and later.
-
-- Global search on every webGui page: push Ctrl+Space to open a search box, type, and push Enter.
-- Searches Docker containers, VMs, user shares, array disks and pools, users, and webGui pages. A translated page
-  is also found by its English name. Pages that Unraid hides from its menu are not found.
-- Container actions from the search box: Open WebUI, Logs, Console, Start, and Stop.
-- VM actions: Console, Start, Start with console, Stop, Force stop, Resume (a paused VM), and Edit.
-- Shares and disks: open the settings or device page, or browse the files. Users: open the Edit User page.
-- Favorites: click the star on a result. Push Alt+↑ or Alt+↓ to move a favorite. Favorites are saved on the
-  flash drive, so all browsers show the same list. The first list comes from Unraid's Favorites tab.
-- Recent: the last 5 items that you opened, saved in the browser.
-- Settings (Settings → User Utilities → Omnisearch): the keyboard shortcut, with warnings for shortcuts that
-  replace a browser or Unraid function; which lists show when the search box is empty, and their order.
-- The search box opens at once from a browser cache, and gets the current data in the background.
-- Colours follow the Unraid theme (white, black, azure, and gray).
-- Ready for translation.
+- Fixed: the Plugins page was blurred and could not be clicked. The search box used the id that Unraid gives
+  to the plugin's row on that page.
+- The Plugins page shows a description of Omnisearch and a link to its support page.
+- The result of an action shows in a bar with an icon: green when it worked, orange for a warning, red
+  for an error. A message that the action worked goes away after 5 seconds; warnings and errors stay.
+- Fixed: while a VM ignored Stop (Unraid waits up to 30 seconds), Force stop did nothing and the "Wait"
+  message went away. Force stop now works at once, and the message stays until the result.
+- Stop and Force stop ask in their row instead of a browser dialog: the row turns into the question.
+  Push Enter (or click the action's button) to continue; push Esc (or click ×) to cancel.
 </CHANGES>
 
 <FILE Run="/bin/bash">
