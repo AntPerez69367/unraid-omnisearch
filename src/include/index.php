@@ -4,9 +4,6 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/lib-favorites.php';
 require_once __DIR__ . '/lib-sources.php';
 
-// The state that webGui/template.php loads. Page Cond= expressions and Menu= keys read these globals.
-// A state file that cannot be read is [] here, and the source that lists it fails (see $omniState). emhttpd keeps
-// these files at all times; with the array stopped shares.ini is empty, which is [] and not a failure.
 require_once "$docroot/webGui/include/Helpers.php";
 extract(parse_plugin_cfg('dynamix', true));
 $omniState = [];
@@ -34,23 +31,21 @@ foreach (glob("$docroot/plugins/*", GLOB_ONLYDIR) as $omniPlugin)
 function omni_page_enabled(array $page): bool {
   ob_start();
   try { return page_enabled($page); }
-  // Unraid's evalContent.php also echoes whitespace when the Cond works.
   finally { if (($out = trim(strip_tags(ob_get_clean()))) !== '') error_log("omnisearch: the Cond of {$page['name']} failed: $out"); }
 }
 $omniTree = omni_page_tree(array_filter(array_map(fn($p) => omni_menu($p, 'get_ini_key', 'get_file_key'), $site), 'strlen'));
 
-// Translations.php loads languages/<locale>/<level>.txt for each URI level: ours, and every tab's, for the page titles.
+// Translations.php picks language files from REQUEST_URI: ours, plus every tab's for the page titles.
 $omniTabs = array_keys(array_filter($omniTree, fn($n, $name) => $n['root'] === $name, ARRAY_FILTER_USE_BOTH));
 $_SERVER['REQUEST_URI'] = implode('/', array_map('strtolower', array_merge(['omnisearch'], $omniTabs)));
 require_once "$docroot/webGui/include/Translations.php";
 
 $unavailable = array_keys(array_filter(OMNI_SERVICES, fn($pid) => !is_file($pid)));
-// File scope: both define globals ($dockerManPaths, $lv, $domain_cfg, ...) that their functions rely on.
+// At file scope because they define globals ($dockerManPaths, $lv, $domain_cfg, ...) their functions use.
 if (!in_array('container', $unavailable, true)) require_once "$docroot/plugins/dynamix.docker.manager/include/DockerClient.php";
 if (!in_array('vm', $unavailable, true)) require_once "$docroot/plugins/dynamix.vm.manager/include/libvirt_helpers.php";
 
 $omniUrl = fn($page, $default) => omni_page_url($omniTree, $page, $default);
-// The browser keeps its cached items of a "failed" type.
 $sources = [
   'container' => fn() => omni_containers((new DockerClient())->getDockerContainers(), (new DockerTemplates())->getAllInfo()),
   'vm' => fn() => omni_vms(omni_vm_list($lv ?? throw new RuntimeException('libvirt is not loaded'), $domain_cfg ?? [], $_SERVER['HTTP_HOST'] ?? '', 'autov'),

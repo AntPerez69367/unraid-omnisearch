@@ -93,8 +93,6 @@ The setting is in `/boot/config/plugins/omnisearch/omnisearch.cfg`, for example 
 Pull requests are welcome. Before you open one:
 
 - Run `npm test` in `tests/` (see [Tests](#tests)). Add a test for a new source or action.
-- Write user-facing text in ASD-STE100 (Simplified Technical English): short sentences, active voice,
-  one instruction in each sentence, approved words ("push" a key, "select", "operates").
 - Treat names, links and icons from containers, VMs and plugins as hostile (see [Adding a search source](#adding-a-search-source)).
 
 ## Layout
@@ -211,8 +209,8 @@ shows only image URLs and plain icon classes as icons, and opens only the Docker
 
 ### Notes on the webGui
 
-- Styles: every colour comes from the `--omni-*` tokens at the top of `omnisearch.css`, which map to
-  Unraid 7 theme variables (white, black, azure and gray all define them). Use no literal colours elsewhere.
+- Styles: every color comes from the `--omni-*` tokens at the top of `omnisearch.css`, which map to
+  Unraid 7 theme variables (white, black, azure and gray all define them). Use no literal colors elsewhere.
 - Names: every class and id is prefixed (`omni-`, `omnisearch-settings-`): Unraid's base styles use plain
   names (`span.warn`, `.error`) that would otherwise apply to ours.
 - Defaults live only in `default.cfg`: `parse_plugin_cfg()` merges it under the saved settings.

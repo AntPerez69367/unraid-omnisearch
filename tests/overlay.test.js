@@ -1,5 +1,4 @@
-// Runs the real omnisearch.js in jsdom against a fake server. JQUERY=<path> tests another jQuery build,
-// for example Unraid's own: /usr/local/emhttp/webGui/javascript/dynamix.js
+// JQUERY=<path> runs the tests against another jQuery build, such as Unraid's /usr/local/emhttp/webGui/javascript/dynamix.js.
 const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
@@ -8,7 +7,6 @@ const PLUGIN = path.join(__dirname, '../src');
 const OMNI = path.join(PLUGIN, 'javascript/omnisearch.js');
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../translations/en_US.json'), 'utf8'));
 const STRINGS = Object.assign({}, ...Object.entries(EN).filter(([section]) => section !== 'help').map(([, keys]) => keys));
-// The English text of a string key, as the script shows it: tests do not repeat the wording of en_US.json.
 const T = (key, ...args) => STRINGS[key].replace(/%(\d)/g, (m, n) => args[n - 1]);
 
 let pass = 0, fail = 0;
@@ -25,7 +23,6 @@ function boot({ cache, recent, cfg = {} } = {}) {
   w.requestIdleCallback = fn => w.setTimeout(fn, 0);
   w.eval(fs.readFileSync(JQ, 'utf8'));
   const $ = w.jQuery;
-  // Every request waits until the test answers it.
   const server = { index: [], favGets: [], posts: [] };
   $.getJSON = url => { const d = $.Deferred(); (url === '/idx' ? server.index : server.favGets).push(d); return d.promise(); };
   $.post = (url, data) => { const d = $.Deferred(); server.posts.push({ url, data, d }); return d.promise(); };
@@ -41,13 +38,11 @@ function boot({ cache, recent, cfg = {} } = {}) {
     selected: () => (q('#omni-overlay .omni-item.omni-selected .omni-title') || {}).textContent,
     q,
     status: () => q('#omni-overlay .omni-status').textContent,
-    // The confirm question in its row: [title line, subtitle line], or null.
     question: () => { const r = q('#omni-overlay .omni-asking'); return r && [...r.querySelectorAll('.omni-title, .omni-sub')].map(e => e.textContent); },
     cached: () => JSON.parse(w.localStorage.getItem('omnisearch.index.v2') || 'null'),
     key: (k, extra = {}) => q('#omni-overlay .omni-input').dispatchEvent(new w.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true }, extra))),
     type: text => { const i = q('#omni-overlay .omni-input'); i.value = text; i.dispatchEvent(new w.Event('input', { bubbles: true })); },
     star: i => w.document.querySelectorAll('#omni-overlay .omni-star')[i].dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true })),
-    // jQuery 3 runs .then() callbacks asynchronously.
     settle: () => new Promise(r => w.setTimeout(() => w.setTimeout(r, 0), 0)),
   };
   t.answer = async (d, body) => { d.resolve(body); await t.settle(); };
@@ -64,8 +59,6 @@ const VM_STOPPED = VM('stopped', [{ id: 'vmStart', label: 'Start', vm: 'domain-s
 const ITEMS = [item('container:plex', 'plex', { state: 'running', cid: 'abc123', url: 'http://p', actions: CT_ACTIONS }),
                item('container:sonarr', 'sonarr'), item('page:SMB', 'SMB'), item('page:Shares', 'Shares')];
 const index = (favorites, extra = {}) => Object.assign({ items: ITEMS, favorites, failed: [], unavailable: [] }, extra);
-
-/* cache and refresh */
 
 test('the cache in the format before v2 is deleted', async () => {
   const dom = boot();
@@ -147,15 +140,13 @@ test('a failed refresh with a cache says the list is the saved one', async () =>
 
 test('no cache and a failed request: says the list cannot load', async () => {
   const t = boot();
-  await t.settle();   // the page-load prefill starts the request; open shares it
+  await t.settle();
   const warn = console.warn; console.warn = () => {};
   t.w.omnisearch.open();
   await t.refuse(t.server.index[0], 502);
   console.warn = warn;
   eq(t.status(), T('loadFailed'), 'message');
 });
-
-/* first-load prefill */
 
 test('prefill: no cache fills it once after page load, then the first open is instant', async () => {
   const t = boot();
@@ -184,8 +175,6 @@ test('prefill: open during the prefill shares the request', async () => {
   await t.answer(t.server.index[0], index(['page:Shares']));
   eq(t.titles(), ['Shares'], 'list drawn');
 });
-
-/* favorites */
 
 test('star: optimistic, then the server list', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] } });
@@ -264,8 +253,6 @@ test('Recent first: a moved favorite stays selected', async () => {
   eq(t.selected(), 'plex', 'selection');
 });
 
-/* search, keys, actions, recent */
-
 test('ranking: prefix, then substring, then fuzzy; containers first on ties', async () => {
   const many = [item('page:Shares', 'Shares'), item('page:UserShares', 'User Shares'), item('page:SysHealth', 'System Health Ares'),
                 item('container:sharesync', 'sharesync'), ...Array.from({ length: 20 }, (_, i) => item('page:Share' + i, 'Share ' + i))];
@@ -310,7 +297,7 @@ test('container actions: stop asks first, posts the container id and refreshes',
   ok(t.q('#omni-overlay .omni-asking-leave'), 'Esc animates it back');
   t.q('#omni-overlay .omni-ask-text').dispatchEvent(new t.w.Event('animationend'));
   ok(t.w.document.getElementById('omni-overlay').style.display !== 'none' && !t.question() && t.server.posts.length === 0, 'Esc cancels and keeps the search box open');
-  eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent') || '[]').length, 0, 'a cancelled action is not added to Recent');
+  eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent') || '[]').length, 0, 'a canceled action is not added to Recent');
   t.key('Enter');
   ok(t.server.posts.length === 0 && (t.question() || [])[0] === T('stopConfirm', 'plex'), 'asked again');
   t.key('Enter');
@@ -363,7 +350,7 @@ test('VM actions: a stop that the guest ignored is reported', async () => {
   eq(t.status(), T('vmStopDone', 'Win 11'), 'Unraid says done');
   await t.answer(t.server.index[0], index([], { items: [VM_RUNNING] }));
   await t.answer(t.server.index[1], index([], { items: [VM_RUNNING] }));
-  await t.settle();   // the refresh promise is chained behind the one from opening
+  await t.settle();
   eq(t.status(), T('vmStopIgnored', 'Win 11'), 'the refreshed state corrects it');
   eq(t.q('#omni-overlay .omni-status').className, 'omni-status omni-status-warn', 'as a warning, which stays');
 });
@@ -383,7 +370,7 @@ test('VM actions: a stop that worked keeps its message', async () => {
 test('VM actions: Force stop works while a stop that the VM ignores is still waiting', async () => {
   const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
   t.w.omnisearch.open();
-  t.type('win'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');   // Stop: Unraid holds the request for up to 30 s
+  t.type('win'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   eq(t.server.posts[0].data.action, 'domain-stop', 'stop sent');
   t.type('wi'); t.type('win');
   eq(t.status(), T('vmStopWait', 'Win 11'), 'the Wait message stays while the list redraws');
@@ -395,16 +382,13 @@ test('VM actions: Force stop works while a stop that the VM ignores is still wai
   eq(t.status(), T('vmForceStopDone', 'Win 11'), 'force stop result');
   await t.answer(t.server.posts[0].d, { success: true, state: 'shutoff' });
   eq(t.status(), T('vmForceStopDone', 'Win 11'), 'the late stop answer does not replace it');
-  for (let round = 0; round < 3; round++) {   // every refresh says the VM still runs
+  for (let round = 0; round < 3; round++) {
     for (const d of t.server.index) await t.answer(d, index([], { items: [VM_RUNNING] }));
     await t.settle();
   }
   eq(t.status(), T('vmForceStopDone', 'Win 11'), 'nor does its "still running" check after the refresh');
 });
 
-/* confirm: every way out of the question, and what it runs */
-
-// The plex row asks its stopConfirm question after ArrowRight, ArrowRight, Enter.
 function askStop(t) { t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter'); }
 
 test('confirm: a held Enter does not answer the question it opened', async () => {
@@ -462,9 +446,9 @@ test('confirm: with reduced motion, Esc drops the question at once', async () =>
 test('confirm: closing the search box drops the question', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['container:plex'] } });
   t.w.omnisearch.open();
-  t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');   // plex is the first favorite
+  t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
   ok(t.question(), 'asked');
-  t.w.omnisearch.close(); t.w.omnisearch.open();   // no typing: typing would cancel it anyway
+  t.w.omnisearch.close(); t.w.omnisearch.open();
   ok(!t.question(), 'not shown again');
   t.key('Enter');
   ok(t.server.posts.length === 0, 'and Enter does not answer it');
@@ -510,8 +494,6 @@ test('confirm: the second line is its own string, so a "?" in a name or a transl
   t.key('ArrowRight'); t.key('Enter');
   eq(t.question(), [T('vmForceStopConfirm', 'what? (test)'), T('vmForceStopConfirmDetail')], 'with its detail string');
 });
-
-/* status: which message may replace which */
 
 test('status: a search with no results does not replace an error', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
@@ -585,7 +567,7 @@ test('VM actions: a failed request says so, closes the console window and refres
   eq(t.status(), T('vmStartFailed', 'Win 11'), 'message');
   ok(t.w.popup.closed, 'empty window closed');
   ok(warned && warned.includes(504), 'status logged: ' + JSON.stringify(warned));
-  await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));   // the refresh from opening
+  await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));
   ok(t.server.index.length === 2, 'a new refresh follows, as the command can have run');
 });
 
@@ -676,7 +658,7 @@ test('VM actions: Console opens a new tab; stop and force stop ask first', async
   eq(t.w.opened, ['/vnc.html'], 'console');
   t.w.omnisearch.open(); t.type('win'); t.key('ArrowRight'); t.key('Enter');
   asked.push(t.question());
-  t.key('ArrowRight');   // moving on cancels the question
+  t.key('ArrowRight');
   ok(!t.question(), 'moving to another action cancels at once');
   t.key('Enter');
   asked.push(t.question());
@@ -737,8 +719,6 @@ test('ArrowRight on a row without actions keeps a valid action', async () => {
   eq(t.w.opened, ['http://p'], 'Enter runs the first action once the item is back');
 });
 
-/* names, links and icons from containers, VMs and plugins */
-
 test('a hostile name or description is shown as text, not markup', async () => {
   const evil = '<img src=x onerror="window.pwned=1">';
   const t = boot({ cache: { items: [item('vm:' + evil, evil, { subtitle: evil })], favorites: [] } });
@@ -774,8 +754,6 @@ test('only the Docker terminal can be opened', async () => {
   eq(t.w.terminals, [], 'refused');
 });
 
-/* translation */
-
 test('translated strings are used, with placeholders filled', async () => {
   const strings = Object.assign({}, STRINGS, { noResults: 'Keine Ergebnisse.', stopConfirm: 'Container %1 stoppen?', favorites: 'Favoriten' });
   const t = boot({ cache: { items: ITEMS, favorites: ['page:SMB'] }, cfg: { strings } });
@@ -803,9 +781,6 @@ test('no id or class that Unraid gives its own elements: the Plugins page row of
 
 test('every string key the script uses exists in en_US.json', async () => {
   const src = fs.readFileSync(OMNI, 'utf8');
-  // Keys built at run time (states, Unavailable, the server's confirm and msg keys) are checked in sources.test.php.
-  // Here: every whole-key literal in a t(...) call, also in a ternary; not the parts of a built key ('Wait' in msg + 'Wait').
-  // The arguments of each t( ... ) call, to its matching parenthesis.
   const calls = [...src.matchAll(/\bt\(/g)].map(m => {
     let depth = 1, i = m.index + m[0].length;
     for (; i < src.length && depth; i++) depth += src[i] === '(' ? 1 : src[i] === ')' ? -1 : 0;

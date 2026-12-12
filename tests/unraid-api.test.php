@@ -1,6 +1,5 @@
 <?php
 // On an Unraid server only: checks that the Unraid functions, methods, pages and endpoints Omnisearch uses exist.
-// Run it on each release before you add it to the tested releases (README).
 $docroot = '/usr/local/emhttp';
 if (!is_file("$docroot/webGui/include/Helpers.php")) { echo "Not an Unraid server: skipped\n"; exit(0); }
 require_once "$docroot/webGui/include/Helpers.php";
@@ -21,7 +20,6 @@ $files = [
   'plugins/dynamix.vm.manager/vnc.html', 'plugins/dynamix.vm.manager/spice.html', 'webGui/include/OpenTerminal.php',
 ];
 foreach ($files as $f) if (!is_file("$docroot/$f")) $missing[] = $f;
-// Pages that items link to. The boot device links to Boot, or to Flash on a release without Boot.
 foreach (['Main', 'Device', 'Browse', 'Shares', 'Share', 'UserEdit', 'UpdateVM'] as $p)
   if (!glob("$docroot/plugins/*/$p.page")) $missing[] = "$p.page";
 if (!glob("$docroot/plugins/*/Boot.page") && !glob("$docroot/plugins/*/Flash.page")) $missing[] = 'Boot.page or Flash.page';

@@ -1,15 +1,13 @@
 <?php
 require_once __DIR__ . '/lib-i18n.php';
-// Tests define these before including this file.
 defined('OMNI_FAV_FILE') || define('OMNI_FAV_FILE', '/boot/config/plugins/omnisearch/favorites.json');
 defined('OMNI_FAV_SEED') || define('OMNI_FAV_SEED', '/boot/config/favorites.cfg');
-defined('OMNI_FAV_LOCK') || define('OMNI_FAV_LOCK', '/var/run/omnisearch-favorites.lock');   // RAM, not flash
+defined('OMNI_FAV_LOCK') || define('OMNI_FAV_LOCK', '/var/run/omnisearch-favorites.lock');
 const OMNI_FAV_MAX = 50;
 
 class OmniFavError extends RuntimeException {}
 
 function omni_fav_valid(string $id): bool {
-  // Names as Unraid allows them (a VM can be "Windows 11 (Gaming)"), but no "/" and no control characters.
   return (bool)preg_match('/^[a-z][a-z0-9-]{0,31}:[^\s\/\p{Cc}][^\/\p{Cc}]{0,127}$/u', $id);
 }
 
@@ -54,7 +52,6 @@ function omni_fav_apply(array $list, string $action, string $id, string $dir = '
   throw new InvalidArgumentException(omni_t('actionInvalid'));
 }
 
-// Requests run in parallel PHP workers.
 function omni_fav_update(string $action, string $id, string $dir = ''): array {
   $lock = @fopen(OMNI_FAV_LOCK, 'c');
   $why = !$lock ? (error_get_last()['message'] ?? 'fopen failed') : (flock($lock, LOCK_EX) ? '' : 'flock failed');

@@ -1,5 +1,4 @@
 <?php
-// The sources with simulated Unraid data. Runs anywhere PHP 8 is installed.
 $dir = sys_get_temp_dir() . '/omnisearch-sources-' . getmypid();
 @mkdir($dir);
 $root = dirname(__DIR__);
@@ -67,7 +66,6 @@ eq($ids($vms[4])[0], 'vmStop', 'no web console: no console action');
 eq(array_column($vms, 'state'), ['running', 'stopped', 'paused', 'paused', 'running', 'paused'], 'states: one mapping for the state and the actions');
 eq($ids($vms[5]), ['vmResume', 'vmForceStop', 'vmEdit'], 'unknown state: the actions of a paused VM, as in the VMs tab');
 
-// A fake of Unraid's Libvirt object: only the methods omni_vm_list() calls.
 class FakeLibvirt {
   public function __construct(public array $doms, public bool $on = true) {}
   public function enabled() { return $this->on; }

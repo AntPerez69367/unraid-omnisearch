@@ -1,13 +1,9 @@
-// Builds the plugin's translation files from translations/*.json:
-//   <plugin>/include/strings.json                 English text, read at runtime
-//   <plugin>/languages/<locale>/omnisearch.txt    Unraid's language file format, one per translation
 // Usage: node tools/build-translations.mjs <plugin dir> [translations dir]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The key is the English text normalized the way Unraid's _() does before its lookup
-// (webGui/include/Translations.php). tests/unraid-keys.test.php checks it against the real _().
+// Normalized like Unraid's _() in Translations.php; tests/unraid-keys.test.php checks it.
 export function langKey(text) {
   return text.trim()
     .replace(/&amp;|[?{}|&~![\]()/:*^."']|<.+?\/?>/g, '')
@@ -19,8 +15,7 @@ const stringsOf = json => Object.assign({}, ...Object.entries(json).filter(([s])
 const placeholders = text => (text.match(/%\d/g) || []).sort().join(' ');
 const TAG = /<\/?([a-zA-Z][a-zA-Z0-9]*)>/g;
 
-// Unraid prints translations as HTML, so a translation could otherwise put script into the webGui.
-// Text has no markup; help text may use only the tags of its English text, without attributes.
+// Unraid prints translations as HTML, so they may not add markup that the English text lacks.
 function checkMarkup(file, key, text, english) {
   const allowed = english === null ? new Set() : new Set([...english.matchAll(TAG)].map(m => m[1].toLowerCase()));
   const rest = text.replace(TAG, (tag, name) => allowed.has(name.toLowerCase()) ? '' : tag);
@@ -35,7 +30,6 @@ function readJSON(dir, name) {
   catch (e) { throw new Error(`${name}: ${e instanceof SyntaxError ? 'not valid JSON: ' : ''}${e.message}`); }
 }
 
-// Checks one translation against en_US.json and returns the lines of its Unraid language file.
 function localeLines(file, json, en, english) {
   for (const section of Object.keys(json)) if (!(section in en)) throw new Error(`${file}: unknown section "${section}"`);
   const lines = [`; Generated from translations/${file} by tools/build-translations.mjs. Edit the JSON file.`];
@@ -61,7 +55,6 @@ export function build(pluginDir, sourceDir) {
   const english = stringsOf(en);
   const total = Object.entries(en).filter(([s]) => s !== 'help').reduce((n, [, keys]) => n + Object.keys(keys).length, 0);
   if (Object.keys(english).length !== total) throw new Error('en_US.json: a key is in two sections');
-  // Unraid's language files are keyed by the English text, so two strings with one text get one translation.
   const byText = new Map();
   for (const [key, text] of Object.entries(english)) {
     const other = byText.get(langKey(text));

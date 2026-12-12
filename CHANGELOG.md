@@ -31,5 +31,5 @@ Initial release. Installs on Unraid 7.0.0 or later; tested on Unraid 7.3.4. Bug 
 - Settings (Settings → User Utilities → Omnisearch): the keyboard shortcut, with warnings for shortcuts that
   replace a browser or Unraid function; which lists show when the search box is empty, and their order.
 - The search box opens at once from a browser cache, and gets the current data in the background.
-- Colours follow the Unraid theme (white, black, azure, and gray).
+- Colors follow the Unraid theme (white, black, azure, and gray).
 - Ready for translation.

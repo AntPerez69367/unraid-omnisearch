@@ -1,7 +1,5 @@
 #!/bin/bash
 # Usage: ./build.sh [version]     (default version: today's date, YYYY.MM.DD)
-# Writes archive/omnisearch-<version>.txz, archive/omnisearch.plg and archive/CHANGES.md (the version's
-# section of CHANGELOG.md, which must exist).
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME=omnisearch

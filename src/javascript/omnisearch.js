@@ -6,7 +6,6 @@
   const VM_AJAX = '/plugins/dynamix.vm.manager/include/VMajax.php';
   const SETTINGS_URL = '/Settings/Omnisearch';
   const FAVORITES_URL = '/plugins/omnisearch/include/favorites.php';
-  // localStorage, not the flash drive: this changes on every use and would wear the flash.
   const RECENT_KEY = 'omnisearch.recent', RECENT_KEEP = 20, RECENT_SHOW = 5;
   const SHOW_FAV = cfg.favorites !== false, SHOW_RECENT = cfg.recent !== false;
   const LIST_ORDER = cfg.order;
@@ -14,9 +13,9 @@
   const t = (key, ...args) => (STRINGS[key] || key).replace(/%(\d)/g, (m, n) => args[n - 1] ?? m);
 
   let items = [], byId = {}, favorites = [], unavailable = [], loading = null;
-  let isOpenNow = false;   // not $overlay.is(':visible'): that depends on layout
-  let favWrites = 0, favFailed = false;   // optimistic favorite changes not yet confirmed by the server
-  let confirmed = [];   // the last favorites list from the server (or the cache, until the server answers)
+  let isOpenNow = false;
+  let favWrites = 0, favFailed = false;
+  let confirmed = [];
   let results = [], resultActs = [], selected = 0, actionSel = 0;
   let statusKind = '', statusTimer = null;
   let $overlay, $input, $list, $status;
@@ -52,7 +51,7 @@
   }
 
   const CACHE_KEY = 'omnisearch.index.v2';
-  try { localStorage.removeItem('omnisearch.index.v1'); } catch (e) {}   // the format before v2
+  try { localStorage.removeItem('omnisearch.index.v1'); } catch (e) {}
   function setIndex(newItems, newFavorites, newUnavailable) {
     items = newItems;
     byId = Object.fromEntries(items.map(it => [it.id, it]));
@@ -69,18 +68,15 @@
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items, favorites, unavailable, savedAt: Date.now() })); }
     catch (e) {}
   }
-  // Names, descriptions, icons and links come from container templates, VM definitions and plugins.
-  // Text is only set with .text(); links and icons must pass these checks.
+  // Item names, icons and links come from containers, VMs and plugins: treat them as hostile.
   const safeUrl = url => typeof url === 'string' && (/^https?:\/\//i.test(url) || /^\/(?![\/\\])/.test(url)) ? url : null;
   const safeImage = src => typeof src === 'string' && (/^data:image\/(png|gif|jpeg|webp);/i.test(src) || safeUrl(src)) ? src : null;
   const safeIconClass = icon => /^(fa|icon)-[A-Za-z0-9-]+$/.test(icon || '') ? icon : null;
-  // A request that started before a change may predate it: wait for it, then ask again.
   const reloadIndex = () => loading ? loading.then(() => loadIndex()) : loadIndex();
   const parseJSON = res => { try { return (typeof res === 'string' ? JSON.parse(res) : res) || {}; } catch (e) { return {}; } };
   readCache();
   confirmed = favorites;
 
-  // Resolves true if the data changed. A request already running is shared.
   function loadIndex() {
     if (loading) {
       if (!items.length) setStatus(t('loading'), 'hint');
@@ -91,7 +87,6 @@
       const before = JSON.stringify([items, favorites, unavailable]);
       const failed = data.failed || [];
       const kept = items.filter(it => failed.includes(it.type));
-      // The server list can be older than an unconfirmed optimistic change.
       if (Array.isArray(data.favorites)) confirmed = data.favorites;
       const favs = favWrites || !Array.isArray(data.favorites) ? favorites : data.favorites;
       setIndex((data.items || []).concat(kept), favs, data.unavailable || []);
@@ -154,8 +149,6 @@
   }
   function actionsFor(it) { return it.type === 'missing' ? [] : it.actions; }
 
-  // A local rollback is wrong when other changes are in flight, so a failure resyncs from the server
-  // once all of them have settled.
   function changeFavorite(action, it, extra, newList) {
     favorites = newList; favWrites++;
     writeCache(); rerender();
@@ -164,14 +157,13 @@
       const r = parseJSON(res);
       if (!Array.isArray(r.favorites)) return fail(r.error);
       confirmed = r.favorites;
-      if (favWrites === 1 && !favFailed) favorites = r.favorites;   // earlier responses predate later changes
+      if (favWrites === 1 && !favFailed) favorites = r.favorites;
     }, xhr => fail(parseJSON(xhr.responseText).error))
       .then(settleFavorites);
   }
   function settleFavorites() {
     if (--favWrites > 0 || !favFailed) { writeCache(); rerender(); return; }
     favFailed = false;
-    // If the resync fails too, go back to the last list the server confirmed: the shown list holds a refused change.
     const fallBack = why => { console.warn('omnisearch: favorites resync failed', why); favorites = confirmed; };
     return $.getJSON(FAVORITES_URL).then(r => {
       if (Array.isArray(r.favorites)) favorites = confirmed = r.favorites;
@@ -203,15 +195,10 @@
     return loadRecent().filter(id => byId[id] && !(SHOW_FAV && isFav(id))).slice(0, RECENT_SHOW).map(id => byId[id]);
   }
 
-  // "<item id> <action id>" of the commands in progress: a repeat is ignored, another action is not
-  // (Force stop while a VM ignores Stop: VMajax.php holds a stop request for up to 30 s).
   const busy = new Set();
-  const newest = {};   // item id => its newest command in progress; only that one shows its messages
+  const newest = {};
   const busyKey = (it, a) => it.id + ' ' + a.id;
   const inProgress = (it, a) => Boolean(a.docker || a.vm) && busy.has(busyKey(it, a));
-  // Sends a command, shows its result, then refreshes the list. reply: the server's answer => true or an error
-  // message. done(ok, answer, report): right after the answer. after(ok, report): once the refreshed list is in.
-  // report(text, kind) shows a message only while this is the item's newest command.
   function command(it, a, { url, data, reply, done, after }) {
     const msg = a.msg || a.id, token = {};
     const report = (text, kind) => { if (newest[it.id] === token) setStatus(text, kind); };
@@ -225,24 +212,22 @@
       else report(t('commandMessage', it.title, result || t('unknownResponse')), 'error');
       if (done) done(ok, r, report);
     }, (xhr, textStatus) => {
-      // The command can have run even so: a VM stop holds the request for up to 30 s.
       console.warn('omnisearch: command failed', a.id, xhr.status, textStatus);
       report(t(msg + 'Failed', it.title), 'error');
       if (done) done(false, {}, report);
     }).then(() => reloadIndex()).then(() => {
       if (after) after(ok, report);
       rerender();
-    }).always(() => {   // also when a step above throws
+    }).always(() => {
       busy.delete(busyKey(it, a));
       if (newest[it.id] === token) delete newest[it.id];
     });
   }
-  // Events.php answers {success: true}, or an error message in either success or error.
   const dockerEvent = (it, a) => command(it, a, {
     url: DOCKER_EVENTS, data: { action: a.docker, container: it.cid }, reply: r => r.success === true || r.error || r.success,
   });
   function vmEvent(it, a) {
-    // Opened now, while the click still counts as the user's: a window opened after the reply is blocked.
+    // Open the window now, while we still have the click; popup blockers stop it after the reply.
     const win = a.vm === 'domain-start-console' ? window.open('', '_blank') : null;
     return command(it, a, {
       url: VM_AJAX, data: { action: a.vm, uuid: it.uuid }, reply: r => r.success === true || r.error,
@@ -258,19 +243,14 @@
       },
     });
   }
-  // An action with a confirm key first turns its row into the question (see askRow()): Enter or the action's
-  // button runs it; Esc or the × cancels. asking: {it, a, phase}. phase: 'enter' while the question animates in
-  // (one render), '' while it shows, 'leave' while it animates out. render() drops it when no row shows the
-  // item with that action (a refresh removed it; a missing favorite keeps its row but has no actions).
   let asking = null;
-  const ASK_LEAVE_MAX_MS = 1000;   // in case animationend does not come
+  const ASK_LEAVE_MAX_MS = 1000;
   const reducedMotion = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   function run(it, a) {
     if (inProgress(it, a)) return;
     if (a.confirm) { asking = { it, a, phase: 'enter' }; rerender(); if (asking) asking.phase = ''; return; }
     perform(it, a);
   }
-  // Runs the action with the item's current data: a refresh can have changed or removed it since the question.
   function answer() {
     if (!asking || asking.phase === 'leave') return;
     const id = asking.it.id, actionId = asking.a.id;
@@ -279,8 +259,6 @@
     rerender();
     if (a && !inProgress(it, a)) perform(it, a);
   }
-  // animate: true for Esc and the ×, which play the question back out; false when typing or moving the
-  // selection, which drops it at once. Both redraw the list.
   function cancelAsk(animate) {
     if (!asking || asking.phase === 'leave') return;
     if (!animate || reducedMotion()) { asking = null; rerender(); return; }
@@ -316,7 +294,7 @@
     [[['↑', '↓'], t('hintSelect')], [['←', '→'], t('hintAction')], [['Enter'], t('hintRun')]].forEach(([keys, label]) => $keys.append(keyHint(keys, label)));
     $('<a class="omni-settings">').attr({ title: t('settings'), 'aria-label': t('settings') })
       .attr('href', SETTINGS_URL).append('<i class="fa fa-cog"></i>')
-      .on('mousedown', e => e.preventDefault())               // keep focus in the search box
+      .on('mousedown', e => e.preventDefault())
       .on('click', () => close())
       .appendTo($footer);
     $overlay.on('mousedown', e => { if (e.target === $overlay[0]) close(); });
@@ -354,7 +332,6 @@
     return LIST_ORDER.map(name => byList[name]).filter(Boolean);
   }
 
-  // The question <confirm> on the title line; <confirm>Detail, or how to answer, on the subtitle line.
   function askRow(it, i) {
     const { a, phase } = asking, question = t(a.confirm, it.title);
     const detail = STRINGS[a.confirm + 'Detail'] ? t(a.confirm + 'Detail', it.title) : t('confirmHint');
@@ -392,7 +369,6 @@
       .append($('<i class="fa">').addClass(fav ? 'fa-star' : 'fa-star-o'))
       .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); toggleFavorite(it); })
       .appendTo($li);
-    // The actions take the place of the subtitle, so a row keeps its height when the selection moves.
     if (showActs) {
       const $acts = $('<span class="omni-actions">');
       acts.forEach((a, ai) => $acts.append(
@@ -400,8 +376,7 @@
           .on('mousedown', e => { e.preventDefault(); e.stopPropagation(); run(it, a); })));
       $text.append($acts);
     }
-    // mousemove, not mouseenter: a list redrawn under a still pointer must not take the keyboard selection.
-    // While a question shows, the pointer does not select: Enter answers the question.
+    // mousemove: mouseenter also fires when the list redraws under a still pointer.
     return $li.on('mousemove', () => { if (!asking && selected !== i) { selected = i; actionSel = 0; render($input.val()); } })
       .on('mousedown', e => { e.preventDefault(); if (acts.length) run(it, acts[0]); });
   }
@@ -432,14 +407,13 @@
 
   const SELECT_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   function onKey(e) {
-    // A held Enter repeats: it must not answer the question that its first press asked.
-    // (jQuery does not copy repeat to its event.)
+    // A held Enter must not answer the question it just opened. jQuery's event has no .repeat.
     if (e.key === 'Enter' && (e.originalEvent || e).repeat) { e.preventDefault(); return; }
     if (asking && (e.key === 'Enter' || e.key === 'Escape')) {
       e.preventDefault(); e.stopPropagation();
       return e.key === 'Enter' ? answer() : cancelAsk(true);
     }
-    if (asking && SELECT_KEYS.includes(e.key)) cancelAsk(false);   // the question was for this row
+    if (asking && SELECT_KEYS.includes(e.key)) cancelAsk(false);
     const it = results[selected], acts = resultActs[selected] || [];
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
@@ -460,9 +434,6 @@
     render($input.val());
   }
 
-  // hint: a search hint; the next search or refresh replaces it. busy: an action runs, until its result.
-  // done: an action worked; clears after 5 s. warn, error: stay until the next message.
-  // A refresh does not replace busy or error: those belong to an action.
   const STATUS_ICONS = { busy: 'fa-circle-o-notch fa-spin', done: 'fa-check', warn: 'fa-exclamation-triangle', error: 'fa-times-circle' };
   const DONE_SHOWN_MS = 5000;
   const statusIsHint = () => statusKind === 'hint';
@@ -494,7 +465,7 @@
 
   window.addEventListener('keydown', e => {
     if (e.target && e.target.closest && e.target.closest('[data-omnisearch-settings-record]')) return;
-    // Capture phase + stopPropagation: beats the webGui's own handlers, e.g. GUI Search on Ctrl+K.
+    // Capture phase, so this runs before the webGui's own handlers (GUI Search also uses Ctrl+K).
     if (isHotkey(e)) { e.preventDefault(); e.stopPropagation(); isOpen() ? close() : open(); }
   }, true);
 
