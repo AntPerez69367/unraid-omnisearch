@@ -1,14 +1,13 @@
 <?php
 require_once __DIR__ . '/lib-i18n.php';
 
-// The types whose source needs a service: without its pid file the type is "unavailable", and the browser
-// shows a favorite of that type with the <type>Unavailable string.
+// Types that depend on a service. Without its pid file the type is "unavailable" and its favorites
+// show the <type>Unavailable string.
 const OMNI_SERVICES = ['container' => '/var/run/dockerd.pid', 'vm' => '/var/run/libvirt/libvirtd.pid'];
 // How far up the menu tree a page can be from its tab. Unraid's menus are 3 to 4 levels deep.
 const OMNI_MENU_DEPTH = 8;
 
-// An action opens a url (newTab: in a new tab), opens a terminal, or sends a docker or vm command.
-// confirm: a string key; the browser asks before it runs the action. msg: the prefix of the status strings, if not the id.
+// confirm: string key of the question asked before running. msg: prefix of the status strings when it isn't the id.
 function omni_action(string $id, string $label, array $extra = []): array {
   return ['id' => $id, 'label' => omni_t($label)] + $extra;
 }
@@ -52,7 +51,7 @@ const OMNI_TAB_ICONS = ['Dashboard' => 'fa-tachometer', 'Main' => 'fa-hdd-o', 'S
   'Settings' => 'fa-cog', 'Plugins' => 'fa-puzzle-piece', 'Docker' => 'fa-cubes', 'VMs' => 'fa-desktop', 'Apps' => 'fa-th',
   'Tools' => 'fa-wrench', 'Stats' => 'fa-bar-chart', 'About' => 'fa-info-circle', 'Favorites' => 'fa-star'];
 
-// As process_icon() in Unraid's MainContent.php. $dir: the page's folder under $docroot.
+// Mirrors process_icon() in Unraid's MainContent.php. $dir: the page's folder under $docroot.
 function omni_page_icon(string $icon, string $dir, string $docroot): ?string {
   $icon = trim($icon);
   if (str_ends_with($icon, '.png')) {
@@ -227,7 +226,7 @@ function omni_shares(array $shares, string $sharesUrl): array {
   return $items;
 }
 
-// As the Main tab: which devices have a page. $pools: pool names; the other Cache entries are pool members.
+// Which devices get a page, matching the Main tab. $pools: pool names; the other Cache entries are pool members.
 function omni_disk_shown(string $name, array $d, array $pools): bool {
   $status = $d['status'] ?? '';
   return match ($d['type'] ?? '') {

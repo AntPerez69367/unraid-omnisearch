@@ -24,7 +24,7 @@
 }
 #omni-overlay .omni-kbd.omni-kbd-small { min-width: 1.2em; padding: 0 5px; font-size: 0.9em; box-shadow: 0 1px 0 color-mix(in srgb, var(--omni-text) 30%, transparent); }
 
-/* Not the id "omnisearch": the Plugins page gives that id to this plugin's table row. */
+/* Never id="omnisearch": the Plugins page already uses it for this plugin's table row. */
 #omni-overlay {
   position: fixed; inset: 0; z-index: 100000;
   background: var(--omni-backdrop); backdrop-filter: blur(2px);
@@ -94,8 +94,8 @@
 #omni-overlay .omni-action.omni-active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
 #omni-overlay .omni-status { padding: 0 18px; font-size: 0.9em; color: var(--omni-muted); }
 #omni-overlay .omni-status:not(:empty) { padding: 8px 18px; }
-/* The result of an action: a bar with an icon, in the colour of the outcome. Search hints stay plain text.
-   Two classes, so these rules come after .omni-status:not(:empty) at the same specificity and win. */
+/* Action results get a bar colored by outcome; search hints stay plain text.
+   Two classes so these beat .omni-status:not(:empty). */
 #omni-overlay .omni-status.omni-status-busy, #omni-overlay .omni-status.omni-status-done,
 #omni-overlay .omni-status.omni-status-warn, #omni-overlay .omni-status.omni-status-error {
   --omni-accent: var(--omni-muted);
@@ -125,7 +125,7 @@
 
 #omnisearch-settings {
   --omnisearch-settings-width: 35%;
-  --omnisearch-settings-label-width: 12em;   /* em, not rem: Unraid sets the root to 62.5% (1rem = 10px) */
+  --omnisearch-settings-label-width: 12em;   /* em because Unraid sets the root font size to 62.5% */
   --omnisearch-settings-gap: 2rem;
   --omnisearch-settings-value-width: 300px;
 }
@@ -170,7 +170,7 @@
 }
 #omnisearch-settings .omnisearch-settings-panel.omnisearch-settings-panel-error .fa { color: var(--omni-danger); }
 
-/* Selectors start with the list id: Unraid's button[type="button"] rules outrank a plain class. */
+/* Prefixed with the list id to outrank Unraid's button[type="button"] rules. */
 #omnisearch-settings #omnisearch-settings-order-list {
   display: flex; flex-direction: column; gap: 2px; width: var(--omnisearch-settings-value-width); max-width: 100%; box-sizing: border-box;
   padding: 4px; border: 1px solid var(--omni-border); border-radius: 8px;
@@ -197,8 +197,7 @@
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn.omnisearch-settings-order-eye:hover { margin-right: 8px; font-size: 13px; }
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-hidden .omnisearch-settings-order-num { opacity: .6; }
 
-/* Confirm: the row turns into its question. The title slides out to the left, the icon turns into the
-   cancel ×, the question sweeps in from the right, then the action's button. */
+/* Confirm: the title slides out, the icon becomes the ×, then the question and its button slide in. */
 #omni-overlay .omni-item.omni-asking { position: relative; overflow: hidden; cursor: default; }
 #omni-overlay .omni-ask-cancel, #omni-overlay .omni-ask-yes {
   flex: none; margin: 0; min-width: 0; font: inherit; cursor: pointer; text-transform: none; letter-spacing: normal;
@@ -208,7 +207,7 @@
   color: var(--omni-muted); background: transparent; border: 1px solid var(--omni-border); border-radius: 50%;
 }
 #omni-overlay .omni-ask-cancel:hover { color: var(--omni-text); background: var(--omni-surface); }
-/* As the selected action button: theme text colour, no accent colour. */
+/* Matches the selected action button. */
 #omni-overlay .omni-ask-yes {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; font-size: 0.9em;
   color: var(--omni-surface); background: var(--omni-text); border: 1px solid var(--omni-text); border-radius: 6px;

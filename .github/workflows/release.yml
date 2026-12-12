@@ -26,8 +26,8 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
       GH_REPO: ${{ github.repository }}
-    # The token can publish releases and push to main, which Unraid servers install from: only the steps
-    # that need it get it, and git gets it per command instead of in .git/config.
+    # This token can push to main, which servers update from, so only the steps that need it get it,
+    # and git gets it per command rather than from .git/config.
     steps:
       # The repository uses SHA-256 object names; check out with git directly instead of relying on
       # actions/checkout to support them.
@@ -54,7 +54,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release create "$TAG" archive/omnisearch-"$TAG".txz archive/omnisearch.plg --verify-tag --title "$TAG" --notes-file archive/CHANGES.md
 
-      # After the release, so that omnisearch.plg never points to a package that is not there yet.
+      # After the release, so omnisearch.plg never points at a package that doesn't exist yet.
       - name: Commit omnisearch.plg to main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

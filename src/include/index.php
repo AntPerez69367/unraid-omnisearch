@@ -4,9 +4,9 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/lib-favorites.php';
 require_once __DIR__ . '/lib-sources.php';
 
-// The state that webGui/template.php loads. Page Cond= expressions and Menu= keys read these globals.
-// A state file that cannot be read is [] here, and the source that lists it fails (see $omniState). emhttpd keeps
-// these files at all times; with the array stopped shares.ini is empty, which is [] and not a failure.
+// The same state webGui/template.php loads; Cond= expressions and Menu= keys read these globals.
+// An unreadable file fails the source that lists it (omni_state). With the array stopped shares.ini
+// is just empty, which is not a failure.
 require_once "$docroot/webGui/include/Helpers.php";
 extract(parse_plugin_cfg('dynamix', true));
 $omniState = [];
@@ -45,7 +45,7 @@ $_SERVER['REQUEST_URI'] = implode('/', array_map('strtolower', array_merge(['omn
 require_once "$docroot/webGui/include/Translations.php";
 
 $unavailable = array_keys(array_filter(OMNI_SERVICES, fn($pid) => !is_file($pid)));
-// File scope: both define globals ($dockerManPaths, $lv, $domain_cfg, ...) that their functions rely on.
+// At file scope because they define globals ($dockerManPaths, $lv, $domain_cfg, ...) their functions use.
 if (!in_array('container', $unavailable, true)) require_once "$docroot/plugins/dynamix.docker.manager/include/DockerClient.php";
 if (!in_array('vm', $unavailable, true)) require_once "$docroot/plugins/dynamix.vm.manager/include/libvirt_helpers.php";
 

@@ -3,7 +3,7 @@ require_once __DIR__ . '/lib-i18n.php';
 // Tests define these before including this file.
 defined('OMNI_FAV_FILE') || define('OMNI_FAV_FILE', '/boot/config/plugins/omnisearch/favorites.json');
 defined('OMNI_FAV_SEED') || define('OMNI_FAV_SEED', '/boot/config/favorites.cfg');
-defined('OMNI_FAV_LOCK') || define('OMNI_FAV_LOCK', '/var/run/omnisearch-favorites.lock');   // RAM, not flash
+defined('OMNI_FAV_LOCK') || define('OMNI_FAV_LOCK', '/var/run/omnisearch-favorites.lock');   // /var/run is in RAM
 const OMNI_FAV_MAX = 50;
 
 class OmniFavError extends RuntimeException {}

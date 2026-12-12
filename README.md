@@ -211,8 +211,8 @@ shows only image URLs and plain icon classes as icons, and opens only the Docker
 
 ### Notes on the webGui
 
-- Styles: every colour comes from the `--omni-*` tokens at the top of `omnisearch.css`, which map to
-  Unraid 7 theme variables (white, black, azure and gray all define them). Use no literal colours elsewhere.
+- Styles: every color comes from the `--omni-*` tokens at the top of `omnisearch.css`, which map to
+  Unraid 7 theme variables (white, black, azure and gray all define them). Use no literal colors elsewhere.
 - Names: every class and id is prefixed (`omni-`, `omnisearch-settings-`): Unraid's base styles use plain
   names (`span.warn`, `.error`) that would otherwise apply to ours.
 - Defaults live only in `default.cfg`: `parse_plugin_cfg()` merges it under the saved settings.

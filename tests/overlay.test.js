@@ -8,7 +8,7 @@ const PLUGIN = path.join(__dirname, '../src');
 const OMNI = path.join(PLUGIN, 'javascript/omnisearch.js');
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../translations/en_US.json'), 'utf8'));
 const STRINGS = Object.assign({}, ...Object.entries(EN).filter(([section]) => section !== 'help').map(([, keys]) => keys));
-// The English text of a string key, as the script shows it: tests do not repeat the wording of en_US.json.
+// A string's English text with %1.. filled in, so tests don't hard-code the wording.
 const T = (key, ...args) => STRINGS[key].replace(/%(\d)/g, (m, n) => args[n - 1]);
 
 let pass = 0, fail = 0;
@@ -310,7 +310,7 @@ test('container actions: stop asks first, posts the container id and refreshes',
   ok(t.q('#omni-overlay .omni-asking-leave'), 'Esc animates it back');
   t.q('#omni-overlay .omni-ask-text').dispatchEvent(new t.w.Event('animationend'));
   ok(t.w.document.getElementById('omni-overlay').style.display !== 'none' && !t.question() && t.server.posts.length === 0, 'Esc cancels and keeps the search box open');
-  eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent') || '[]').length, 0, 'a cancelled action is not added to Recent');
+  eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent') || '[]').length, 0, 'a canceled action is not added to Recent');
   t.key('Enter');
   ok(t.server.posts.length === 0 && (t.question() || [])[0] === T('stopConfirm', 'plex'), 'asked again');
   t.key('Enter');
@@ -402,7 +402,7 @@ test('VM actions: Force stop works while a stop that the VM ignores is still wai
   eq(t.status(), T('vmForceStopDone', 'Win 11'), 'nor does its "still running" check after the refresh');
 });
 
-/* confirm: every way out of the question, and what it runs */
+/* confirm */
 
 // The plex row asks its stopConfirm question after ArrowRight, ArrowRight, Enter.
 function askStop(t) { t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter'); }
@@ -511,7 +511,7 @@ test('confirm: the second line is its own string, so a "?" in a name or a transl
   eq(t.question(), [T('vmForceStopConfirm', 'what? (test)'), T('vmForceStopConfirmDetail')], 'with its detail string');
 });
 
-/* status: which message may replace which */
+/* status */
 
 test('status: a search with no results does not replace an error', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
@@ -737,7 +737,7 @@ test('ArrowRight on a row without actions keeps a valid action', async () => {
   eq(t.w.opened, ['http://p'], 'Enter runs the first action once the item is back');
 });
 
-/* names, links and icons from containers, VMs and plugins */
+/* untrusted names, links and icons */
 
 test('a hostile name or description is shown as text, not markup', async () => {
   const evil = '<img src=x onerror="window.pwned=1">';

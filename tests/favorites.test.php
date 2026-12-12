@@ -99,7 +99,7 @@ ok(is_file("$docroot/languages/de_DE/omnisearch.txt") && !is_file("$docroot/lang
 file_put_contents("$docroot/languages/de_DE/omnisearch.dot", 'current cache');
 omni_install_language($docroot, 'de_DE', $out);
 ok(is_file("$docroot/languages/de_DE/omnisearch.dot"), 'unchanged file: cache kept');
-// Without the locale check, '../x' would reach these two folders: only the check stops the copy.
+// '../x' would reach these two folders, so only the locale check stops the copy.
 mkdir("$docroot/x"); mkdir("$out/x"); file_put_contents("$out/x/omnisearch.txt", "x=y\n");
 omni_install_language($docroot, '../x', $out);
 ok(!is_file("$docroot/x/omnisearch.txt"), 'a path in the locale is refused');

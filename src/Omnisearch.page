@@ -70,7 +70,7 @@ $(function () {
     $apply.prop('disabled', !changed || hotkeyError);
   }
 
-  // Spans, not <ol>/<li>: Unraid's Markdown pass moves block elements out of the <dd>.
+  // Spans because Unraid's Markdown pass moves block elements like <li> out of the <dd>.
   const LIST_NAMES = { favorites: plain('_(Favorites)_'), recent: plain('_(Recent)_') };
   const $shownInput = name => $(`input[name=${name.toUpperCase()}]`);
   const isShown = name => $shownInput(name).val() !== 'no';
