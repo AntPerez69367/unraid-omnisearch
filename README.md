@@ -4,6 +4,8 @@ A Spotlight-style search for the Unraid webGui. Push **Ctrl+Space** on a webGui 
 The page becomes dark and a search box opens. Type to find a container, a VM, a share, a disk, a user,
 or a settings page. You can also start or stop a container or a VM from the search box.
 
+![Searching for adminer, stopping the container, and starting it again](images/demo.gif)
+
 ## Install
 
 - **Community Applications** (when the listing is approved): on the **Apps** tab, search for *Omnisearch*,
@@ -24,6 +26,8 @@ Report a bug or ask for a feature in [GitHub issues](https://github.com/AntPerez
 Bug reports are accepted for Unraid 7.3.4 and later only. Write your Unraid version and the steps that cause the problem.
 
 ## Using it
+
+![Searching for "docker": pages and containers, with the actions of the selected container](images/screenshot-1.png)
 
 | Key | Function |
 |---|---|
@@ -47,6 +51,8 @@ Omnisearch finds:
 Before Omnisearch stops a container or a VM, it asks you to confirm.
 
 ### Favorites
+
+![The empty search box: favorites, then recently opened items](images/screenshot-2.png)
 
 When the search box is empty, it shows your favorites. The first favorite is selected,
 so the shortcut and then Enter opens it.
