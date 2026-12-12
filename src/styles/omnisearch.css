@@ -94,9 +94,21 @@
 #omni-overlay .omni-action.omni-active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
 #omni-overlay .omni-status { padding: 0 18px; font-size: 0.9em; color: var(--omni-muted); }
 #omni-overlay .omni-status:not(:empty) { padding: 8px 18px; }
-/* The result of an action: a bar with an icon, in the colour of the outcome. Search hints stay plain text. */
-#omni-overlay .omni-status-busy, #omni-overlay .omni-status-done, #omni-overlay .omni-status-warn,
-#omni-overlay .omni-status-error, #omni-overlay .omni-hint {
+/* The result of an action: a bar with an icon, in the colour of the outcome. Search hints stay plain text.
+   Two classes, so these rules come after .omni-status:not(:empty) at the same specificity and win. */
+#omni-overlay .omni-status.omni-status-busy, #omni-overlay .omni-status.omni-status-done,
+#omni-overlay .omni-status.omni-status-warn, #omni-overlay .omni-status.omni-status-error {
+  --omni-accent: var(--omni-muted);
+  display: flex; align-items: center; gap: 10px;
+  margin: 4px 12px 10px; padding: 8px 12px;
+  color: var(--omni-text); background: var(--omni-surface-alt);
+  border: 1px solid var(--omni-border); border-left: 3px solid var(--omni-accent); border-radius: 8px;
+}
+#omni-overlay .omni-status.omni-status-done  { --omni-accent: var(--omni-running); }
+#omni-overlay .omni-status.omni-status-warn  { --omni-accent: var(--omni-warn); }
+#omni-overlay .omni-status.omni-status-error { --omni-accent: var(--omni-danger); }
+#omni-overlay .omni-status > .fa { flex: none; color: var(--omni-accent); }
+#omni-overlay .omni-hint {
   display: flex; align-items: center; gap: 12px;
   padding: 8px 12px 8px 18px; font-size: 0.8em; color: var(--omni-muted);
   background: var(--omni-surface-alt); border-top: 1px solid var(--omni-line);

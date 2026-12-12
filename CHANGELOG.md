@@ -13,7 +13,7 @@ plugin versions as text. Each release's section becomes its change notes in Unra
 - Fixed: while a VM ignored Stop (Unraid waits up to 30 seconds), Force stop did nothing and the "Wait"
   message went away. Force stop now works at once, and the message stays until the result.
 - Stop and Force stop ask in their row instead of a browser dialog: the row turns into the question.
-  Push Enter (or click the red button) to continue; push Esc (or click ×) to cancel.
+  Push Enter (or click the action's button) to continue; push Esc (or click ×) to cancel.
 
 ## 2026.12.11
 

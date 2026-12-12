@@ -306,7 +306,7 @@ test('container actions: stop asks first, posts the container id and refreshes',
   ok(t.server.posts.length === 0, 'stop not sent without confirmation');
   t.key('Escape');
   ok(t.q('#omni-overlay .omni-asking-leave'), 'Esc animates it back');
-  await new Promise(r => setTimeout(r, 320));   // the leave animation
+  t.q('#omni-overlay .omni-ask-text').dispatchEvent(new t.w.Event('animationend'));
   ok(t.w.document.getElementById('omni-overlay').style.display !== 'none' && !t.question() && t.server.posts.length === 0, 'Esc cancels and keeps the search box open');
   eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent') || '[]').length, 0, 'a cancelled action is not added to Recent');
   t.key('Enter');
@@ -363,6 +363,7 @@ test('VM actions: a stop that the guest ignored is reported', async () => {
   await t.answer(t.server.index[1], index([], { items: [VM_RUNNING] }));
   await t.settle();   // the refresh promise is chained behind the one from opening
   ok(/still running.*Force stop/.test(t.status()), 'the refreshed state corrects it: ' + t.status());
+  eq(t.q('#omni-overlay .omni-status').className, 'omni-status omni-status-warn', 'as a warning, which stays');
 });
 
 test('VM actions: a stop that worked keeps its message', async () => {
@@ -392,6 +393,159 @@ test('VM actions: Force stop works while a stop that the VM ignores is still wai
   eq(t.status(), 'Win 11: The VM is off.', 'force stop result');
   await t.answer(t.server.posts[0].d, { success: true, state: 'shutoff' });
   eq(t.status(), 'Win 11: The VM is off.', 'the late stop answer does not replace it');
+  for (let round = 0; round < 3; round++) {   // every refresh says the VM still runs
+    for (const d of t.server.index) await t.answer(d, index([], { items: [VM_RUNNING] }));
+    await t.settle();
+  }
+  eq(t.status(), 'Win 11: The VM is off.', 'nor does its "still running" check after the refresh');
+});
+
+/* confirm: every way out of the question, and what it runs */
+
+// The plex row asks "Stop the plex container?" after ArrowRight, ArrowRight, Enter.
+function askStop(t) { t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter'); }
+
+test('confirm: a held Enter does not answer the question it opened', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  t.key('Enter', { repeat: true }); t.key('Enter', { repeat: true });
+  ok(t.question() && t.server.posts.length === 0, 'still asking, nothing sent');
+  t.key('Enter');
+  ok(t.server.posts.length === 1, 'a new press answers');
+});
+
+test('confirm: keys that do not change the search or the selection keep the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  for (const k of ['Tab', 'CapsLock', 'F5', 'Shift']) t.key(k);
+  t.key('c', { ctrlKey: true });
+  ok(t.question(), 'still asking');
+  t.key('Enter');
+  eq(t.server.posts.length === 1 && t.server.posts[0].data.action, 'stop', 'Enter still answers it');
+});
+
+test('confirm: typing cancels the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  t.type('ple');
+  ok(!t.question(), 'gone');
+  t.key('Enter');
+  ok(t.server.posts.length === 0, 'Enter runs the selected action, not the old question');
+});
+
+test('confirm: the × cancels, with the leave animation; Enter during it sends nothing', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  t.q('#omni-overlay .omni-ask-cancel').dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
+  ok(t.q('#omni-overlay .omni-asking-leave'), 'animates out');
+  t.key('Enter');
+  ok(t.server.posts.length === 0, 'Enter while it animates out sends nothing');
+  t.q('#omni-overlay .omni-ask-text').dispatchEvent(new t.w.Event('animationend'));
+  ok(!t.question() && t.server.posts.length === 0, 'gone, nothing sent');
+});
+
+test('confirm: with reduced motion, Esc drops the question at once', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.matchMedia = q => ({ matches: /reduce/.test(q) });
+  t.w.omnisearch.open();
+  askStop(t);
+  t.key('Escape');
+  ok(!t.question(), 'gone without waiting');
+});
+
+test('confirm: closing the search box drops the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: ['container:plex'] } });
+  t.w.omnisearch.open();
+  t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');   // plex is the first favorite
+  ok(t.question(), 'asked');
+  t.w.omnisearch.close(); t.w.omnisearch.open();   // no typing: typing would cancel it anyway
+  ok(!t.question(), 'not shown again');
+  t.key('Enter');
+  ok(t.server.posts.length === 0, 'and Enter does not answer it');
+});
+
+test('confirm: a refresh that turns a favorite into "not found" drops the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: ['container:plex'] } });
+  t.w.omnisearch.open();
+  t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  await t.answer(t.server.index[0], index(['container:plex'], { items: ITEMS.filter(it => it.id !== 'container:plex') }));
+  await t.settle();
+  ok(!t.question() && /Not found/.test(t.q('#omni-overlay .omni-item .omni-sub').textContent), 'the row says not found, with no question');
+});
+
+test('confirm: a refresh that removes the item drops the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  await t.answer(t.server.index[0], index([], { items: ITEMS.filter(it => it.id !== 'container:plex') }));
+  await t.settle();
+  ok(!t.question(), 'gone with its row');
+  t.key('Enter');
+  ok(t.server.posts.length === 0, 'Enter sends nothing for the removed item');
+});
+
+test('confirm: the answer uses the item as the last refresh gave it', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  const recreated = ITEMS.map(it => it.id === 'container:plex' ? Object.assign({}, it, { cid: 'new456' }) : it);
+  await t.answer(t.server.index[0], index([], { items: recreated }));
+  await t.settle();
+  t.key('Enter');
+  eq(t.server.posts[0].data, { action: 'stop', container: 'new456' }, 'the current container id');
+});
+
+test('confirm: the second line is its own string, so a "?" in a name or a translation does not split it', async () => {
+  const odd = Object.assign({}, VM_RUNNING, { id: 'vm:what?', title: 'what? (test)' });
+  const t = boot({ cache: { items: [odd], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('what'); t.key('ArrowRight'); t.key('Enter');
+  eq(t.question(), ['Stop the what? (test) VM?', 'Push Enter to continue, or Esc to cancel.'], 'no detail string: how to answer');
+  t.key('ArrowRight'); t.key('Enter');
+  eq(t.question(), ['Force stop the what? (test) VM?', 'The VM stops immediately, without a shutdown. Data that is not saved is lost.'], 'with its detail string');
+});
+
+/* status: which message may replace which */
+
+test('status: a search with no results does not replace an error', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t); t.key('Enter');
+  await t.refuse(t.server.posts[0].d, 500);
+  eq(t.status(), 'plex: The stop failed.', 'error');
+  t.type('zzzz');
+  eq(t.status(), 'plex: The stop failed.', 'kept');
+});
+
+test('status: a refresh does not replace an action that is still running', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t); t.key('Enter');
+  await t.answer(t.server.index[0], index([], { failed: ['page'] }));
+  await t.settle();
+  ok(/Wait/.test(t.status()), 'the Wait message stays: ' + t.status());
+});
+
+test('status: the 5 s timer of a done message does not clear a later error', async () => {
+  const stopped = item('container:radarr', 'radarr', { state: 'stopped', cid: 'def789', actions: [{ id: 'start', label: 'Start', docker: 'start' }] });
+  const t = boot({ cache: { items: ITEMS.concat(stopped), favorites: [] } });
+  const queued = new Map(); let next = 1;
+  const realSet = t.w.setTimeout, realClear = t.w.clearTimeout;
+  t.w.setTimeout = (fn, ms, ...rest) => ms === 5000 ? (queued.set(next, fn), next++) : realSet(fn, ms, ...rest);
+  t.w.clearTimeout = id => { queued.delete(id); realClear(id); };
+  t.w.omnisearch.open();
+  t.type('radarr'); t.key('Enter');
+  await t.answer(t.server.posts[0].d, { success: true });
+  ok(/complete/.test(t.status()) && queued.size === 1, 'done, with its timer queued');
+  askStop(t); t.key('Enter');
+  await t.refuse(t.server.posts[1].d, 500);
+  for (const fn of queued.values()) fn();
+  eq(t.status(), 'plex: The stop failed.', 'the error stays');
+  t.w.setTimeout = realSet; t.w.clearTimeout = realClear;
 });
 
 test('status: a done message has its style and clears after 5 s; an error stays', async () => {
@@ -500,14 +654,14 @@ test('VM actions: a failed start with console closes the empty window; a blocked
   ok(/blocked the console window/.test(t.status()), 'message: ' + t.status());
 });
 
-test('confirm: the pointer crossing another row keeps the question', async () => {
+test('confirm: the pointer crossing another row keeps the question and the selection', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['container:plex', 'page:SMB'] } });
   t.w.omnisearch.open();
   t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
   ok(/Stop the plex/.test((t.question() || [])[0]), 'asked');
   const other = [...t.w.document.querySelectorAll('#omni-overlay .omni-item')].find(li => !li.classList.contains('omni-asking'));
   other.dispatchEvent(new t.w.MouseEvent('mousemove', { bubbles: true }));
-  eq([t.selected(), (t.question() || [])[0]], ['SMB', 'Stop the plex container?'], 'another row is selected, the question stays');
+  eq([t.selected(), (t.question() || [])[0]], ['Stop the plex container?', 'Stop the plex container?'], 'the pointer does not move the selection; the question stays');
   t.key('Enter');
   eq(t.server.posts.length === 1 && t.server.posts[0].data, { action: 'stop', container: 'abc123' }, 'Enter answers it');
 });

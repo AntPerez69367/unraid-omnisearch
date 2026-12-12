@@ -162,7 +162,8 @@ An action does one of these, so a new source needs no change in `omnisearch.js`:
 
 Two more fields:
 
-- `confirm`: a string key. Omnisearch asks this question before it runs the action.
+- `confirm`: a string key. Before it runs the action, Omnisearch turns the row into this question (title
+  line). The subtitle line shows the string `<confirm>Detail` if it exists, else how to answer.
 - `msg`: the prefix of the status strings, if it is not the id. A `docker` or `vm` action shows the strings
   `<prefix>Wait`, `<prefix>Done` and `<prefix>Failed` (Start with console uses the `vmStart...` strings).
 
