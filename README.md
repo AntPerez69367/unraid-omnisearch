@@ -93,8 +93,6 @@ The setting is in `/boot/config/plugins/omnisearch/omnisearch.cfg`, for example 
 Pull requests are welcome. Before you open one:
 
 - Run `npm test` in `tests/` (see [Tests](#tests)). Add a test for a new source or action.
-- Write user-facing text in ASD-STE100 (Simplified Technical English): short sentences, active voice,
-  one instruction in each sentence, approved words ("push" a key, "select", "operates").
 - Treat names, links and icons from containers, VMs and plugins as hostile (see [Adding a search source](#adding-a-search-source)).
 
 ## Layout
