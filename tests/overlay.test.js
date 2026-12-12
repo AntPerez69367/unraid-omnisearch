@@ -8,6 +8,8 @@ const PLUGIN = path.join(__dirname, '../src');
 const OMNI = path.join(PLUGIN, 'javascript/omnisearch.js');
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../translations/en_US.json'), 'utf8'));
 const STRINGS = Object.assign({}, ...Object.entries(EN).filter(([section]) => section !== 'help').map(([, keys]) => keys));
+// The English text of a string key, as the script shows it: tests do not repeat the wording of en_US.json.
+const T = (key, ...args) => STRINGS[key].replace(/%(\d)/g, (m, n) => args[n - 1]);
 
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { cond ? pass++ : fail++; console.log((cond ? 'PASS ' : 'FAIL ') + msg); };
@@ -29,7 +31,7 @@ function boot({ cache, recent, cfg = {} } = {}) {
   $.post = (url, data) => { const d = $.Deferred(); server.posts.push({ url, data, d }); return d.promise(); };
   w.opened = []; w.open = url => { w.opened.push(url); return w.popupBlocked ? null : (w.popup = { location: {}, closed: false, close() { this.closed = true; } }); };
   w.terminals = []; w.openTerminal = (...args) => w.terminals.push(args);
-  w.confirmAnswer = true; w.confirm = () => w.confirmAnswer;
+  w.confirm = () => { throw new Error('the browser confirm() dialog was used'); };
   w.omnisearchConfig = Object.assign({ hotkey: 'ctrl+space', index: '/idx', favorites: true, recent: true, order: ['favorites', 'recent'], strings: STRINGS }, cfg);
   w.eval(fs.readFileSync(OMNI, 'utf8'));
   const q = sel => w.document.querySelector(sel);
@@ -37,7 +39,10 @@ function boot({ cache, recent, cfg = {} } = {}) {
     w, $, server,
     titles: () => [...w.document.querySelectorAll('#omni-overlay .omni-item .omni-title')].map(e => e.textContent),
     selected: () => (q('#omni-overlay .omni-item.omni-selected .omni-title') || {}).textContent,
+    q,
     status: () => q('#omni-overlay .omni-status').textContent,
+    // The confirm question in its row: [title line, subtitle line], or null.
+    question: () => { const r = q('#omni-overlay .omni-asking'); return r && [...r.querySelectorAll('.omni-title, .omni-sub')].map(e => e.textContent); },
     cached: () => JSON.parse(w.localStorage.getItem('omnisearch.index.v2') || 'null'),
     key: (k, extra = {}) => q('#omni-overlay .omni-input').dispatchEvent(new w.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true }, extra))),
     type: text => { const i = q('#omni-overlay .omni-input'); i.value = text; i.dispatchEvent(new w.Event('input', { bubbles: true })); },
@@ -73,7 +78,7 @@ test('open draws from the cache at once and refreshes in the background', async 
   const t = boot({ cache: { items: ITEMS, favorites: ['container:plex', 'page:SMB'] } });
   t.w.omnisearch.open();
   eq(t.titles(), ['plex', 'SMB'], 'favorites from the cache');
-  ok(!/Wait/.test(t.status()), 'no Wait message');
+  ok(t.status() !== T('loading'), 'no loading message');
   ok(t.server.index.length === 1, 'one background refresh');
 });
 
@@ -92,17 +97,17 @@ test('refresh redraws changes and keeps the selection on the same item', async (
 test('no cache: Wait message, then the list', async () => {
   const t = boot();
   t.w.omnisearch.open();
-  ok(/Wait/.test(t.status()), 'Wait message');
+  eq(t.status(), T('loading'), 'loading message');
   await t.answer(t.server.index[0], index(['page:Shares']));
   eq(t.titles(), ['Shares'], 'list');
-  ok(!/Wait/.test(t.status()), 'Wait cleared');
+  ok(t.status() !== T('loading'), 'loading message cleared');
 });
 
 test('a failed source keeps its cached items', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   t.w.omnisearch.open();
   await t.answer(t.server.index[0], index([], { items: ITEMS.filter(i => i.type === 'page'), failed: ['container'] }));
-  ok(/cannot update some items/.test(t.status()), 'message: ' + t.status());
+  eq(t.status(), T('sourceFailed'), 'message');
   t.type('plex');
   eq(t.titles(), ['plex'], 'cached container still found');
   eq(t.cached().items.length, 4, 'cache keeps it');
@@ -112,14 +117,14 @@ test('Docker stopped: a container favorite says so', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['container:plex'] } });
   t.w.omnisearch.open();
   await t.answer(t.server.index[0], index(['container:plex'], { items: ITEMS.filter(i => i.type === 'page'), unavailable: ['container'] }));
-  eq(t.w.document.querySelector('#omni-overlay .omni-sub').textContent, 'Docker is not running.', 'subtitle');
+  eq(t.w.document.querySelector('#omni-overlay .omni-sub').textContent, T('containerUnavailable'), 'subtitle');
 });
 
 test('VM service stopped: a VM favorite says so', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: ['vm:Win 11'] } });
   t.w.omnisearch.open();
   await t.answer(t.server.index[0], index(['vm:Win 11'], { unavailable: ['vm'] }));
-  eq(t.w.document.querySelector('#omni-overlay .omni-sub').textContent, 'The VM service is not running.', 'subtitle');
+  eq(t.w.document.querySelector('#omni-overlay .omni-sub').textContent, T('vmUnavailable'), 'subtitle');
 });
 
 test('an unreadable favorites file keeps the shown favorites and reports the error', async () => {
@@ -137,7 +142,7 @@ test('a failed refresh with a cache says the list is the saved one', async () =>
   await t.refuse(t.server.index[0], 502);
   console.warn = warn;
   eq(t.titles(), ['SMB'], 'list kept');
-  ok(/saved list/.test(t.status()), 'message: ' + t.status());
+  eq(t.status(), T('refreshFailed'), 'message');
 });
 
 test('no cache and a failed request: says the list cannot load', async () => {
@@ -147,7 +152,7 @@ test('no cache and a failed request: says the list cannot load', async () => {
   t.w.omnisearch.open();
   await t.refuse(t.server.index[0], 502);
   console.warn = warn;
-  ok(/cannot load the search list/.test(t.status()), 'message: ' + t.status());
+  eq(t.status(), T('loadFailed'), 'message');
 });
 
 /* first-load prefill */
@@ -160,7 +165,7 @@ test('prefill: no cache fills it once after page load, then the first open is in
   await t.answer(t.server.index[0], index(['page:SMB']));
   ok(t.cached() && t.cached().items.length === 4, 'cache written');
   t.w.omnisearch.open();
-  ok(t.titles()[0] === 'SMB' && !/Wait/.test(t.status()), 'first open instant');
+  ok(t.titles()[0] === 'SMB' && t.status() !== T('loading'), 'first open instant');
   ok(t.server.index.length === 2, 'open still refreshes');
 });
 
@@ -175,7 +180,7 @@ test('prefill: open during the prefill shares the request', async () => {
   await t.settle();
   t.w.omnisearch.open();
   ok(t.server.index.length === 1, 'one request');
-  ok(/Wait/.test(t.status()), 'Wait message');
+  eq(t.status(), T('loading'), 'loading message');
   await t.answer(t.server.index[0], index(['page:Shares']));
   eq(t.titles(), ['Shares'], 'list drawn');
 });
@@ -297,14 +302,21 @@ test('container actions: stop asks first, posts the container id and refreshes',
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   t.w.omnisearch.open();
   t.type('plex');
-  t.w.confirmAnswer = false;
   t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  eq(t.question(), [T('stopConfirm', 'plex'), T('confirmHint')], 'the row turns into the question');
+  ok(t.q('#omni-overlay .omni-asking.omni-asking-enter .omni-ask-ghost'), 'it animates in, from the old title');
   ok(t.server.posts.length === 0, 'stop not sent without confirmation');
-  t.w.confirmAnswer = true;
+  t.key('Escape');
+  ok(t.q('#omni-overlay .omni-asking-leave'), 'Esc animates it back');
+  t.q('#omni-overlay .omni-ask-text').dispatchEvent(new t.w.Event('animationend'));
+  ok(t.w.document.getElementById('omni-overlay').style.display !== 'none' && !t.question() && t.server.posts.length === 0, 'Esc cancels and keeps the search box open');
+  eq(JSON.parse(t.w.localStorage.getItem('omnisearch.recent') || '[]').length, 0, 'a cancelled action is not added to Recent');
+  t.key('Enter');
+  ok(t.server.posts.length === 0 && (t.question() || [])[0] === T('stopConfirm', 'plex'), 'asked again');
   t.key('Enter');
   eq(t.server.posts[0].data, { action: 'stop', container: 'abc123' }, 'stop request');
   await t.answer(t.server.posts[0].d, { success: true });
-  eq(t.status(), 'plex: The stop is complete.', 'status');
+  eq(t.status(), T('stopDone', 'plex'), 'status');
   await t.answer(t.server.index[0], index([]));
   ok(t.server.index.length === 2, 'a new refresh after the action, not the one from before it');
 });
@@ -312,15 +324,15 @@ test('container actions: stop asks first, posts the container id and refreshes',
 test('container actions: a failed request says so', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   t.w.omnisearch.open();
-  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   await t.refuse(t.server.posts[0].d, 500);
-  eq(t.status(), 'plex: The stop failed.', 'message');
+  eq(t.status(), T('stopFailed', 'plex'), 'message');
 });
 
 test('container actions: an error message in "success" is shown', async () => {
   const t = boot({ cache: { items: ITEMS, favorites: [] } });
   t.w.omnisearch.open();
-  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   await t.answer(t.server.posts[0].d, JSON.stringify({ success: 'Container is busy' }));
   eq(t.status(), 'plex: Container is busy', 'message');
 });
@@ -337,34 +349,230 @@ test('VM actions: start posts the uuid to VMajax and reports the result', async 
   t.w.omnisearch.open();
   t.type('win'); t.key('Enter');
   eq({ url: t.server.posts[0].url, data: t.server.posts[0].data }, { url: '/plugins/dynamix.vm.manager/include/VMajax.php', data: { action: 'domain-start', uuid: 'u-1' } }, 'request');
-  eq(t.status(), 'Win 11: Omnisearch starts the VM. Wait.', 'wait message');
+  eq(t.status(), T('vmStartWait', 'Win 11'), 'wait message');
   await t.answer(t.server.posts[0].d, { success: true, state: 'running' });
-  eq(t.status(), 'Win 11: The VM started.', 'done message');
+  eq(t.status(), T('vmStartDone', 'Win 11'), 'done message');
   ok(t.server.index.length === 1, 'refresh after the action');
 });
 
 test('VM actions: a stop that the guest ignored is reported', async () => {
   const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
   t.w.omnisearch.open();
-  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  t.type('win'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   await t.answer(t.server.posts[0].d, { success: true, state: 'running' });
-  eq(t.status(), 'Win 11: The VM stopped.', 'Unraid says done');
+  eq(t.status(), T('vmStopDone', 'Win 11'), 'Unraid says done');
   await t.answer(t.server.index[0], index([], { items: [VM_RUNNING] }));
   await t.answer(t.server.index[1], index([], { items: [VM_RUNNING] }));
   await t.settle();   // the refresh promise is chained behind the one from opening
-  ok(/still running.*Force stop/.test(t.status()), 'the refreshed state corrects it: ' + t.status());
+  eq(t.status(), T('vmStopIgnored', 'Win 11'), 'the refreshed state corrects it');
+  eq(t.q('#omni-overlay .omni-status').className, 'omni-status omni-status-warn', 'as a warning, which stays');
 });
 
 test('VM actions: a stop that worked keeps its message', async () => {
   const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
   t.w.omnisearch.open();
-  t.type('win'); t.key('ArrowRight'); t.key('Enter');
+  t.type('win'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
   await t.answer(t.server.posts[0].d, { success: true, state: 'running' });
   const stopped = Object.assign({}, VM_RUNNING, { state: 'stopped' });
   await t.answer(t.server.index[0], index([], { items: [stopped] }));
   await t.answer(t.server.index[1], index([], { items: [stopped] }));
   await t.settle();
-  eq(t.status(), 'Win 11: The VM stopped.', 'message kept');
+  eq(t.status(), T('vmStopDone', 'Win 11'), 'message kept');
+});
+
+test('VM actions: Force stop works while a stop that the VM ignores is still waiting', async () => {
+  const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('win'); t.key('ArrowRight'); t.key('Enter'); t.key('Enter');   // Stop: Unraid holds the request for up to 30 s
+  eq(t.server.posts[0].data.action, 'domain-stop', 'stop sent');
+  t.type('wi'); t.type('win');
+  eq(t.status(), T('vmStopWait', 'Win 11'), 'the Wait message stays while the list redraws');
+  t.key('ArrowRight'); t.key('Enter');
+  eq(t.server.posts.length, 1, 'Stop again: ignored while it waits');
+  t.key('ArrowRight'); t.key('Enter'); t.key('Enter');
+  eq(t.server.posts.length === 2 && t.server.posts[1].data.action, 'domain-destroy', 'Force stop sent at once');
+  await t.answer(t.server.posts[1].d, { success: true });
+  eq(t.status(), T('vmForceStopDone', 'Win 11'), 'force stop result');
+  await t.answer(t.server.posts[0].d, { success: true, state: 'shutoff' });
+  eq(t.status(), T('vmForceStopDone', 'Win 11'), 'the late stop answer does not replace it');
+  for (let round = 0; round < 3; round++) {   // every refresh says the VM still runs
+    for (const d of t.server.index) await t.answer(d, index([], { items: [VM_RUNNING] }));
+    await t.settle();
+  }
+  eq(t.status(), T('vmForceStopDone', 'Win 11'), 'nor does its "still running" check after the refresh');
+});
+
+/* confirm: every way out of the question, and what it runs */
+
+// The plex row asks its stopConfirm question after ArrowRight, ArrowRight, Enter.
+function askStop(t) { t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter'); }
+
+test('confirm: a held Enter does not answer the question it opened', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  t.key('Enter', { repeat: true }); t.key('Enter', { repeat: true });
+  ok(t.question() && t.server.posts.length === 0, 'still asking, nothing sent');
+  t.key('Enter');
+  ok(t.server.posts.length === 1, 'a new press answers');
+});
+
+test('confirm: keys that do not change the search or the selection keep the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  for (const k of ['Tab', 'CapsLock', 'F5', 'Shift']) t.key(k);
+  t.key('c', { ctrlKey: true });
+  ok(t.question(), 'still asking');
+  t.key('Enter');
+  eq(t.server.posts.length === 1 && t.server.posts[0].data.action, 'stop', 'Enter still answers it');
+});
+
+test('confirm: typing cancels the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  t.type('ple');
+  ok(!t.question(), 'gone');
+  t.key('Enter');
+  ok(t.server.posts.length === 0, 'Enter runs the selected action, not the old question');
+});
+
+test('confirm: the × cancels, with the leave animation; Enter during it sends nothing', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  t.q('#omni-overlay .omni-ask-cancel').dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
+  ok(t.q('#omni-overlay .omni-asking-leave'), 'animates out');
+  t.key('Enter');
+  ok(t.server.posts.length === 0, 'Enter while it animates out sends nothing');
+  t.q('#omni-overlay .omni-ask-text').dispatchEvent(new t.w.Event('animationend'));
+  ok(!t.question() && t.server.posts.length === 0, 'gone, nothing sent');
+});
+
+test('confirm: with reduced motion, Esc drops the question at once', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.matchMedia = q => ({ matches: /reduce/.test(q) });
+  t.w.omnisearch.open();
+  askStop(t);
+  t.key('Escape');
+  ok(!t.question(), 'gone without waiting');
+});
+
+test('confirm: closing the search box drops the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: ['container:plex'] } });
+  t.w.omnisearch.open();
+  t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');   // plex is the first favorite
+  ok(t.question(), 'asked');
+  t.w.omnisearch.close(); t.w.omnisearch.open();   // no typing: typing would cancel it anyway
+  ok(!t.question(), 'not shown again');
+  t.key('Enter');
+  ok(t.server.posts.length === 0, 'and Enter does not answer it');
+});
+
+test('confirm: a refresh that turns a favorite into "not found" drops the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: ['container:plex'] } });
+  t.w.omnisearch.open();
+  t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  await t.answer(t.server.index[0], index(['container:plex'], { items: ITEMS.filter(it => it.id !== 'container:plex') }));
+  await t.settle();
+  ok(!t.question() && t.q('#omni-overlay .omni-item .omni-sub').textContent === T('missing'), 'the row says not found, with no question');
+});
+
+test('confirm: a refresh that removes the item drops the question', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  await t.answer(t.server.index[0], index([], { items: ITEMS.filter(it => it.id !== 'container:plex') }));
+  await t.settle();
+  ok(!t.question(), 'gone with its row');
+  t.key('Enter');
+  ok(t.server.posts.length === 0, 'Enter sends nothing for the removed item');
+});
+
+test('confirm: the answer uses the item as the last refresh gave it', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t);
+  const recreated = ITEMS.map(it => it.id === 'container:plex' ? Object.assign({}, it, { cid: 'new456' }) : it);
+  await t.answer(t.server.index[0], index([], { items: recreated }));
+  await t.settle();
+  t.key('Enter');
+  eq(t.server.posts[0].data, { action: 'stop', container: 'new456' }, 'the current container id');
+});
+
+test('confirm: the second line is its own string, so a "?" in a name or a translation does not split it', async () => {
+  const odd = Object.assign({}, VM_RUNNING, { id: 'vm:what?', title: 'what? (test)' });
+  const t = boot({ cache: { items: [odd], favorites: [] } });
+  t.w.omnisearch.open();
+  t.type('what'); t.key('ArrowRight'); t.key('Enter');
+  eq(t.question(), [T('vmStopConfirm', 'what? (test)'), T('confirmHint')], 'no detail string: how to answer');
+  t.key('ArrowRight'); t.key('Enter');
+  eq(t.question(), [T('vmForceStopConfirm', 'what? (test)'), T('vmForceStopConfirmDetail')], 'with its detail string');
+});
+
+/* status: which message may replace which */
+
+test('status: a search with no results does not replace an error', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t); t.key('Enter');
+  await t.refuse(t.server.posts[0].d, 500);
+  eq(t.status(), T('stopFailed', 'plex'), 'error');
+  t.type('zzzz');
+  eq(t.status(), T('stopFailed', 'plex'), 'kept');
+});
+
+test('status: a refresh does not replace an action that is still running', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: [] } });
+  t.w.omnisearch.open();
+  askStop(t); t.key('Enter');
+  await t.answer(t.server.index[0], index([], { failed: ['page'] }));
+  await t.settle();
+  eq(t.status(), T('stopWait', 'plex'), 'the Wait message stays');
+});
+
+test('status: the 5 s timer of a done message does not clear a later error', async () => {
+  const stopped = item('container:radarr', 'radarr', { state: 'stopped', cid: 'def789', actions: [{ id: 'start', label: 'Start', docker: 'start' }] });
+  const t = boot({ cache: { items: ITEMS.concat(stopped), favorites: [] } });
+  const queued = new Map(); let next = 1;
+  const realSet = t.w.setTimeout, realClear = t.w.clearTimeout;
+  t.w.setTimeout = (fn, ms, ...rest) => ms === 5000 ? (queued.set(next, fn), next++) : realSet(fn, ms, ...rest);
+  t.w.clearTimeout = id => { queued.delete(id); realClear(id); };
+  t.w.omnisearch.open();
+  t.type('radarr'); t.key('Enter');
+  await t.answer(t.server.posts[0].d, { success: true });
+  ok(t.status() === T('startDone', 'radarr') && queued.size === 1, 'done, with its timer queued');
+  askStop(t); t.key('Enter');
+  await t.refuse(t.server.posts[1].d, 500);
+  for (const fn of queued.values()) fn();
+  eq(t.status(), T('stopFailed', 'plex'), 'the error stays');
+  t.w.setTimeout = realSet; t.w.clearTimeout = realClear;
+});
+
+test('status: a done message has its style and clears after 5 s; an error stays', async () => {
+  const t = boot({ cache: { items: [VM_STOPPED], favorites: [] } });
+  const timers = [], real = t.w.setTimeout;
+  t.w.setTimeout = (fn, ms, ...rest) => ms === 5000 ? timers.push(fn) : real(fn, ms, ...rest);
+  const bar = () => t.w.document.querySelector('#omni-overlay .omni-status');
+  t.w.omnisearch.open();
+  t.type('win'); t.key('Enter');
+  eq([bar().className, !!bar().querySelector('.fa-spin')], ['omni-status omni-status-busy', true], 'busy: spinner');
+  await t.answer(t.server.posts[0].d, { success: true });
+  eq([bar().className, !!bar().querySelector('.fa-check'), t.status()], ['omni-status omni-status-done', true, T('vmStartDone', 'Win 11')], 'done: check mark');
+  eq(bar().getAttribute('role'), 'status', 'screen readers hear it');
+  await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));
+  await t.answer(t.server.index[1], index([], { items: [VM_STOPPED] }));
+  await t.settle();
+  eq(t.status(), T('vmStartDone', 'Win 11'), 'the refresh does not clear it');
+  eq(timers.length, 1, 'one 5 s timer');
+  timers.shift()();
+  eq([t.status(), bar().className], ['', 'omni-status'], 'cleared after 5 s');
+  t.key('Enter');
+  await t.answer(t.server.posts[1].d, { success: false, error: 'Requested operation is not valid' });
+  eq([bar().className, !!bar().querySelector('.fa-times-circle')], ['omni-status omni-status-error', true], 'error: its own style');
+  eq(timers.length, 0, 'an error has no timer');
+  t.w.setTimeout = real;
 });
 
 test('VM actions: a failed request says so, closes the console window and refreshes', async () => {
@@ -374,7 +582,7 @@ test('VM actions: a failed request says so, closes the console window and refres
   t.type('win'); t.key('ArrowRight'); t.key('Enter');
   await t.refuse(t.server.posts[0].d, 504);
   console.warn = warn;
-  eq(t.status(), 'Win 11: The VM did not start.', 'message');
+  eq(t.status(), T('vmStartFailed', 'Win 11'), 'message');
   ok(t.w.popup.closed, 'empty window closed');
   ok(warned && warned.includes(504), 'status logged: ' + JSON.stringify(warned));
   await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));   // the refresh from opening
@@ -414,7 +622,7 @@ test('VM actions: libvirt error is shown', async () => {
   t.w.omnisearch.open();
   t.type('win'); t.key('Enter');
   await t.answer(t.server.posts[0].d, { error: 'Requested operation is not valid: PCI device in use' });
-  eq(t.status(), 'Win 11: Requested operation is not valid: PCI device in use', 'message');
+  eq(t.status(), T('commandMessage', 'Win 11', 'Requested operation is not valid: PCI device in use'), 'message');
 });
 
 test('VM actions: start with console opens the window at once, then points it to the console', async () => {
@@ -425,7 +633,7 @@ test('VM actions: start with console opens the window at once, then points it to
   eq(t.server.posts[0].data.action, 'domain-start-console', 'request');
   await t.answer(t.server.posts[0].d, { success: true, vmrcurl: '/plugins/dynamix.vm.manager/vnc.html?x' });
   eq(t.w.popup.location.href, '/plugins/dynamix.vm.manager/vnc.html?x', 'console loaded');
-  eq(t.status(), 'Win 11: The VM started.', 'status uses the start strings');
+  eq(t.status(), T('vmStartDone', 'Win 11'), 'status uses the start strings');
   await t.answer(t.server.index[0], index([], { items: [VM_STOPPED] }));
   await t.answer(t.server.index[1], index([], { items: [VM_STOPPED] }));
   await t.settle();
@@ -448,17 +656,37 @@ test('VM actions: a failed start with console closes the empty window; a blocked
   ok(/blocked the console window/.test(t.status()), 'message: ' + t.status());
 });
 
+test('confirm: the pointer crossing another row keeps the question and the selection', async () => {
+  const t = boot({ cache: { items: ITEMS, favorites: ['container:plex', 'page:SMB'] } });
+  t.w.omnisearch.open();
+  t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
+  eq((t.question() || [])[0], T('stopConfirm', 'plex'), 'asked');
+  const other = [...t.w.document.querySelectorAll('#omni-overlay .omni-item')].find(li => !li.classList.contains('omni-asking'));
+  other.dispatchEvent(new t.w.MouseEvent('mousemove', { bubbles: true }));
+  eq([t.selected(), (t.question() || [])[0]], [T('stopConfirm', 'plex'), T('stopConfirm', 'plex')], 'the pointer does not move the selection; the question stays');
+  t.key('Enter');
+  eq(t.server.posts.length === 1 && t.server.posts[0].data, { action: 'stop', container: 'abc123' }, 'Enter answers it');
+});
+
 test('VM actions: Console opens a new tab; stop and force stop ask first', async () => {
   const t = boot({ cache: { items: [VM_RUNNING], favorites: [] } });
-  let asked = [];
-  t.w.confirm = q => { asked.push(q); return false; };
+  const asked = [];
   t.w.omnisearch.open();
   t.type('win'); t.key('Enter');
   eq(t.w.opened, ['/vnc.html'], 'console');
   t.w.omnisearch.open(); t.type('win'); t.key('ArrowRight'); t.key('Enter');
-  t.key('ArrowRight'); t.key('Enter');
+  asked.push(t.question());
+  t.key('ArrowRight');   // moving on cancels the question
+  ok(!t.question(), 'moving to another action cancels at once');
+  t.key('Enter');
+  asked.push(t.question());
   ok(t.server.posts.length === 0, 'nothing sent without confirmation');
-  ok(asked[0] === 'Stop the Win 11 VM?' && /without a shutdown/.test(asked[1]), 'questions: ' + JSON.stringify(asked));
+  eq(asked, [[T('vmStopConfirm', 'Win 11'), T('confirmHint')], [T('vmForceStopConfirm', 'Win 11'), T('vmForceStopConfirmDetail')]],
+     'questions: the first sentence, then the rest or how to answer');
+  eq([t.q('#omni-overlay .omni-ask-yes').textContent, t.q('#omni-overlay .omni-ask-cancel').getAttribute('aria-label')],
+     ['Force stop Enter', 'Cancel'], 'buttons: the action with its key, and the cancel ×');
+  t.q('#omni-overlay .omni-ask-yes').dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
+  eq(t.server.posts.length === 1 && t.server.posts[0].data.action, 'domain-destroy', 'a click on the button runs it');
 });
 
 test('recent: records opened items, leaves out favorites, Clear empties it', async () => {
@@ -555,9 +783,8 @@ test('translated strings are used, with placeholders filled', async () => {
   eq(t.w.document.querySelector('#omni-overlay .omni-section span').textContent, 'Favoriten', 'heading');
   t.type('zzzz');
   eq(t.status(), 'Keine Ergebnisse.', 'status');
-  let asked; t.w.confirm = q => { asked = q; return false; };
   t.type('plex'); t.key('ArrowRight'); t.key('ArrowRight'); t.key('Enter');
-  eq(asked, 'Container plex stoppen?', 'confirm with placeholder');
+  eq((t.question() || [])[0], 'Container plex stoppen?', 'confirm with placeholder');
 });
 
 test('a translated page title is also found by its English name', async () => {

@@ -94,6 +94,20 @@
 #omni-overlay .omni-action.omni-active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
 #omni-overlay .omni-status { padding: 0 18px; font-size: 0.9em; color: var(--omni-muted); }
 #omni-overlay .omni-status:not(:empty) { padding: 8px 18px; }
+/* The result of an action: a bar with an icon, in the colour of the outcome. Search hints stay plain text.
+   Two classes, so these rules come after .omni-status:not(:empty) at the same specificity and win. */
+#omni-overlay .omni-status.omni-status-busy, #omni-overlay .omni-status.omni-status-done,
+#omni-overlay .omni-status.omni-status-warn, #omni-overlay .omni-status.omni-status-error {
+  --omni-accent: var(--omni-muted);
+  display: flex; align-items: center; gap: 10px;
+  margin: 4px 12px 10px; padding: 8px 12px;
+  color: var(--omni-text); background: var(--omni-surface-alt);
+  border: 1px solid var(--omni-border); border-left: 3px solid var(--omni-accent); border-radius: 8px;
+}
+#omni-overlay .omni-status.omni-status-done  { --omni-accent: var(--omni-running); }
+#omni-overlay .omni-status.omni-status-warn  { --omni-accent: var(--omni-warn); }
+#omni-overlay .omni-status.omni-status-error { --omni-accent: var(--omni-danger); }
+#omni-overlay .omni-status > .fa { flex: none; color: var(--omni-accent); }
 #omni-overlay .omni-hint {
   display: flex; align-items: center; gap: 12px;
   padding: 8px 12px 8px 18px; font-size: 0.8em; color: var(--omni-muted);
@@ -183,3 +197,38 @@
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn.omnisearch-settings-order-eye:hover { margin-right: 8px; font-size: 13px; }
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-hidden .omnisearch-settings-order-num { opacity: .6; }
 
+/* Confirm: the row turns into its question. The title slides out to the left, the icon turns into the
+   cancel ×, the question sweeps in from the right, then the action's button. */
+#omni-overlay .omni-item.omni-asking { position: relative; overflow: hidden; cursor: default; }
+#omni-overlay .omni-ask-cancel, #omni-overlay .omni-ask-yes {
+  flex: none; margin: 0; min-width: 0; font: inherit; cursor: pointer; text-transform: none; letter-spacing: normal;
+}
+#omni-overlay .omni-ask-cancel {
+  width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--omni-muted); background: transparent; border: 1px solid var(--omni-border); border-radius: 50%;
+}
+#omni-overlay .omni-ask-cancel:hover { color: var(--omni-text); background: var(--omni-surface); }
+/* As the selected action button: theme text colour, no accent colour. */
+#omni-overlay .omni-ask-yes {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; font-size: 0.9em;
+  color: var(--omni-surface); background: var(--omni-text); border: 1px solid var(--omni-text); border-radius: 6px;
+}
+#omni-overlay .omni-ask-yes:hover { background: var(--omni-strong); border-color: var(--omni-strong); }
+#omni-overlay .omni-ask-ghost {
+  position: absolute; left: 53px; top: 8px; font-weight: 600; pointer-events: none;
+  animation: omni-ghost-out 320ms ease-in forwards;
+}
+#omni-overlay .omni-asking-enter .omni-ask-cancel { animation: omni-pop-in 320ms ease-out both; }
+#omni-overlay .omni-asking-enter .omni-ask-text { animation: omni-sweep-in 380ms ease-out both; }
+#omni-overlay .omni-asking-enter .omni-ask-yes { animation: omni-slide-in 300ms ease-out 160ms both; }
+#omni-overlay .omni-asking-leave .omni-ask-cancel { animation: omni-pop-in 280ms ease-in reverse both; }
+#omni-overlay .omni-asking-leave .omni-ask-text { animation: omni-sweep-in 280ms ease-in reverse both; }
+#omni-overlay .omni-asking-leave .omni-ask-yes { animation: omni-slide-in 220ms ease-in reverse both; }
+@keyframes omni-ghost-out { to { transform: translateX(-24px); opacity: 0; } }
+@keyframes omni-pop-in { from { transform: scale(0) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes omni-sweep-in { from { clip-path: inset(0 0 0 100%); transform: translateX(12px); } to { clip-path: inset(0); transform: none; } }
+@keyframes omni-slide-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #omni-overlay .omni-asking *, #omni-overlay .omni-ask-ghost { animation: none !important; }
+  #omni-overlay .omni-ask-ghost { display: none; }
+}

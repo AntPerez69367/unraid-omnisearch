@@ -23,7 +23,7 @@ _(Keyboard shortcut)_:
 
 <blockquote class="inline_help">
 :omnisearch_settings_hotkey_plug:
-<p>To change the shortcut, click it. Then push the new keys, for example <strong>Alt + Space</strong> or <strong>Ctrl + /</strong>.
+<p>To change the shortcut, click it and then push the new keys, for example <strong>Alt + Space</strong> or <strong>Ctrl + /</strong>.
 To stop without a change, push <strong>Esc</strong>.</p>
 <p>Use Ctrl, Alt, or Cmd/Win in the shortcut. You can use the function keys F1 to F12 alone.</p>
 <p>The shortcut uses the position of the key, not the letter on the key. It operates the same on all keyboard layouts.</p>

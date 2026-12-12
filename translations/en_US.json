@@ -13,15 +13,17 @@
     "favAdd": "Add to Favorites",
     "favRemove": "Remove from Favorites",
     "missing": "Not found. It was removed or renamed.",
-    "loading": "Wait. Omnisearch loads the search list.",
-    "loadFailed": "Omnisearch cannot load the search list. Close Omnisearch and open it again.",
-    "refreshFailed": "Omnisearch cannot update the search list. It shows the saved list.",
-    "sourceFailed": "Omnisearch cannot update some items. It shows the saved items.",
+    "loading": "Loading...",
+    "loadFailed": "Unable to load the list. Reopen Omnisearch to try again.",
+    "refreshFailed": "Failed to update the list. Showing the saved list.",
+    "sourceFailed": "Failed to update some items. Showing the saved items.",
     "noResults": "No results.",
     "typeToSearch": "Type to search.",
-    "typeToSearchFav": "Type to search. To add a favorite, click the star on a result.",
+    "typeToSearchFav": "Type to search. Click the star to add a favorite.",
     "commandMessage": "%1: %2",
-    "unknownResponse": "Unraid sent an unknown response."
+    "unknownResponse": "Unraid sent an unknown response.",
+    "cancel": "Cancel",
+    "confirmHint": "Push Enter to continue, or Esc to cancel."
   },
   "pages": {
     "open": "Open",
@@ -36,13 +38,13 @@
     "console": "Console",
     "start": "Start",
     "stop": "Stop",
-    "startWait": "%1: Omnisearch starts the container. Wait.",
-    "stopWait": "%1: Omnisearch stops the container. Wait.",
-    "startDone": "%1: The start is complete.",
-    "stopDone": "%1: The stop is complete.",
-    "startFailed": "%1: The start failed.",
-    "stopFailed": "%1: The stop failed.",
-    "stopConfirm": "Stop the %1 container?"
+    "startWait": "Starting container %1.",
+    "stopWait": "Stopping container %1.",
+    "startDone": "Container %1 started.",
+    "stopDone": "Container %1 stopped.",
+    "startFailed": "Failed to start container %1.",
+    "stopFailed": "Failed to stop container %1.",
+    "stopConfirm": "Are you sure you want to stop container %1?"
   },
   "vms": {
     "vm": "Virtual machine",
@@ -52,22 +54,23 @@
     "resume": "Resume",
     "forceStop": "Force stop",
     "edit": "Edit",
-    "vmStartWait": "%1: Omnisearch starts the VM. Wait.",
-    "vmStopWait": "%1: Omnisearch stops the VM. Wait.",
-    "vmResumeWait": "%1: Omnisearch resumes the VM. Wait.",
-    "vmForceStopWait": "%1: Omnisearch force stops the VM. Wait.",
-    "vmStartDone": "%1: The VM started.",
-    "vmStopDone": "%1: The VM stopped.",
-    "vmResumeDone": "%1: The VM is running again.",
-    "vmForceStopDone": "%1: The VM is off.",
-    "vmStartFailed": "%1: The VM did not start.",
-    "vmStopFailed": "%1: The VM did not stop.",
-    "vmResumeFailed": "%1: The VM did not resume.",
-    "vmForceStopFailed": "%1: The VM did not turn off.",
-    "popupBlocked": "%1: The browser blocked the console window. Let this site open pop-ups.",
-    "vmStopConfirm": "Stop the %1 VM?",
-    "vmForceStopConfirm": "Force stop the %1 VM? The VM stops immediately, without a shutdown. Data that is not saved is lost.",
-    "vmStopIgnored": "%1: The VM is still running. The operating system in the VM did not shut down. To stop the VM immediately, use Force stop."
+    "vmStartWait": "Starting VM %1.",
+    "vmStopWait": "Stopping VM %1.",
+    "vmResumeWait": "Resuming %1.",
+    "vmForceStopWait": "Force stopping %1.",
+    "vmStartDone": "VM %1 started.",
+    "vmStopDone": "VM %1 stopped.",
+    "vmResumeDone": "%1 resumed.",
+    "vmForceStopDone": "Force stop %1 complete.",
+    "vmStartFailed": "Failed to start VM %1.",
+    "vmStopFailed": "Failed to stop VM %1.",
+    "vmResumeFailed": "Failed to resume %1.",
+    "vmForceStopFailed": "Force stop %1 failed.",
+    "popupBlocked": "The browser blocked the console window. Let this site open pop-ups.",
+    "vmStopConfirm": "Are you sure you want to stop VM %1?",
+    "vmForceStopConfirm": "Force stop the %1 VM?",
+    "vmForceStopConfirmDetail": "The VM stops immediately, without a shutdown. Data that is not saved is lost.",
+    "vmStopIgnored": "%1 is still running. The operating system in the VM did not shut down. To stop the VM immediately, use Force stop."
   },
   "shares": {
     "share": "Share",
@@ -115,7 +118,7 @@
     "warnSave": "This shortcut replaces Save in the browser."
   },
   "help": {
-    "omnisearch_settings_hotkey_plug": "<p>To change the shortcut, click it. Then push the new keys, for example <strong>Alt + Space</strong> or <strong>Ctrl + /</strong>.\nTo stop without a change, push <strong>Esc</strong>.</p>\n<p>Use Ctrl, Alt, or Cmd/Win in the shortcut. You can use the function keys F1 to F12 alone.</p>\n<p>The shortcut uses the position of the key, not the letter on the key. It operates the same on all keyboard layouts.</p>\n<p>The browser or the operating system keeps some shortcuts. This page does not let you use these shortcuts.\nIt shows a warning if a shortcut replaces a different function.</p>\n<p><strong>Default</strong> sets all settings on this page to their default values. To save the change, click <strong>Apply</strong>.</p>",
+    "omnisearch_settings_hotkey_plug": "<p>To change the shortcut, click it and then push the new keys, for example <strong>Alt + Space</strong> or <strong>Ctrl + /</strong>.\nTo stop without a change, push <strong>Esc</strong>.</p>\n<p>Use Ctrl, Alt, or Cmd/Win in the shortcut. You can use the function keys F1 to F12 alone.</p>\n<p>The shortcut uses the position of the key, not the letter on the key. It operates the same on all keyboard layouts.</p>\n<p>The browser or the operating system keeps some shortcuts. This page does not let you use these shortcuts.\nIt shows a warning if a shortcut replaces a different function.</p>\n<p><strong>Default</strong> sets all settings on this page to their default values. To save the change, click <strong>Apply</strong>.</p>",
     "omnisearch_settings_order_plug": "<p>Sets the lists that show when the search box is empty, and their order.</p>\n<p>To show or hide a list, click its eye. To move a list, click its up or down arrow.\nA list that you hide keeps its position.</p>\n<p>If you push Enter in an empty search box, Omnisearch opens the first item of the top list.</p>\n<p><strong>Favorites</strong>: if you hide this list, Omnisearch also removes the stars. Omnisearch keeps your favorites.</p>\n<p><strong>Recent</strong>: the last 5 items that you opened. If you hide this list, Omnisearch does not record the items that you open.</p>"
   }
 }
