@@ -1,13 +1,33 @@
 # Omnisearch for Unraid
 
 A Spotlight-style search for the Unraid webGui. Push **Ctrl+Space** on a webGui page.
-The page becomes dark and a search box opens. Type to find a container or a page.
-You can also start or stop a container or a VM from the search box.
+The page becomes dark and a search box opens. Type to find a container, a VM, a share, a disk, a user,
+or a settings page. You can also start or stop a container or a VM from the search box.
 
-Omnisearch installs on Unraid 7.0 or later. It is tested on Unraid 7.3.4: bug reports are accepted for 7.3.4
-and later only.
+![Searching for adminer, stopping the container, and starting it again](images/demo.gif)
+
+## Install
+
+- **Community Applications** (when the listing is approved): on the **Apps** tab, search for *Omnisearch*,
+  then click **Install**.
+- **Manual:** on the **Plugins** tab, open **Install Plugin**, paste this URL, then click **Install**:
+
+  ```
+  https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/omnisearch.plg
+  ```
+
+Omnisearch installs on Unraid 7.0 or later. It is tested on Unraid 7.3.4. Updates show on the **Plugins** tab.
+To remove Omnisearch, click **Remove** on the **Plugins** tab. This also deletes your favorites and settings
+(`/boot/config/plugins/omnisearch/`). To keep them, copy `favorites.json` and `omnisearch.cfg` from that folder first.
+
+## Support
+
+Report a bug or ask for a feature in [GitHub issues](https://github.com/AntPerez69367/unraid-omnisearch/issues).
+Bug reports are accepted for Unraid 7.3.4 and later only. Write your Unraid version and the steps that cause the problem.
 
 ## Using it
+
+![Searching for "docker": pages and containers, with the actions of the selected container](images/screenshot-1.png)
 
 | Key | Function |
 |---|---|
@@ -31,6 +51,8 @@ Omnisearch finds:
 Before Omnisearch stops a container or a VM, its row turns into a question. Push Enter to continue, or Esc to cancel.
 
 ### Favorites
+
+![The empty search box: favorites, then recently opened items](images/screenshot-2.png)
 
 When the search box is empty, it shows your favorites. The first favorite is selected,
 so the shortcut and then Enter opens it.
@@ -66,8 +88,14 @@ The page does not let you use shortcuts that the browser keeps (Ctrl+T, Ctrl+W, 
 It shows a warning if a shortcut replaces a different function, for example Ctrl+K (Unraid GUI Search) or Ctrl+F (Find).
 The setting is in `/boot/config/plugins/omnisearch/omnisearch.cfg`, for example `HOTKEY="alt+space"`.
 
-User-facing text follows ASD-STE100 (Simplified Technical English). Keep new text in the same style:
-short sentences, active voice, one instruction in each sentence, approved words ("push" a key, "select", "operates").
+## Contributing
+
+Pull requests are welcome. Before you open one:
+
+- Run `npm test` in `tests/` (see [Tests](#tests)). Add a test for a new source or action.
+- Write user-facing text in ASD-STE100 (Simplified Technical English): short sentences, active voice,
+  one instruction in each sentence, approved words ("push" a key, "select", "operates").
+- Treat names, links and icons from containers, VMs and plugins as hostile (see [Adding a search source](#adding-a-search-source)).
 
 ## Layout
 
@@ -84,12 +112,14 @@ src/                     the plugin; installed to /usr/local/emhttp/plugins/omni
   include/lib-i18n.php   translated strings, and installing a language file
   javascript/omnisearch.js   hotkey, overlay, fuzzy matching, actions
   styles/omnisearch.css  overlay and settings page styles
+  README.md              the description on Unraid's Plugins page
 translations/            en_US.json (all English text) and <locale>.json translations
 tools/build-translations.mjs  generates strings.json and Unraid language files at build time
-tests/                   npm test (overlay, translations, favorites); npm run test:unraid on the server
+tests/                   npm test (overlay, translations, favorites, sources); npm run test:unraid on the server
 omnisearch.plg.in        plugin installer template (build.sh fills in version, SHA-256 and change notes)
 build.sh                 makes archive/omnisearch-<version>.txz and archive/omnisearch.plg
 CHANGELOG.md             change notes; build.sh needs a section for the version
+.github/workflows/test.yml     runs npm test and a trial build on every push and pull request
 .github/workflows/release.yml  builds and publishes a release when a version tag is pushed
 dev-sync.sh              copies src/ into the live webGui for quick testing (lost at reboot)
 install-local.sh         builds and installs the plugin properly from the local package
@@ -136,6 +166,7 @@ npm run test:unraid            # on the Unraid server
 The search list and favorites are kept in localStorage (`omnisearch.index.v2`). Omnisearch draws from it at once
 when it opens, then gets the current data from the server and redraws only if something changed.
 Star changes show at once. If a save fails, Omnisearch takes the list from the server when no other change is in progress.
+If it cannot get that list, it shows the last list that the server confirmed.
 If a source fails, the browser keeps its cached items of that type.
 In a browser without a cache, Omnisearch fills the cache once after the first page load, when the page is idle.
 With a cache, nothing is fetched until Omnisearch opens. Change the cache key if the item format changes.
@@ -247,7 +278,7 @@ Do not rename or transfer the repository after it is listed.
 
 ## Roadmap
 
-- Sources: VMs, shares, disks, plugins, FolderView folders, individual settings fields
+- Sources: plugins, FolderView folders, individual settings fields
   (Unraid's GUI Search parses these from `.page` files: see `dynamix.gui.search/include/exec.php`).
 - Cache the page list (it only changes when plugins are installed or updated).
 
