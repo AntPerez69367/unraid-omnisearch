@@ -1,7 +1,5 @@
 # Add a "## <version>" section to CHANGELOG.md, then push a version tag on main to release, for example:
 #   git tag 2026.12.11 && git push origin 2026.12.11
-# The workflow tests (test.yml), builds, publishes a GitHub Release with the package, then commits the new
-# omnisearch.plg to main, where Unraid checks for updates.
 name: Release
 run-name: Release ${{ github.ref_name }}
 
@@ -26,11 +24,8 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
       GH_REPO: ${{ github.repository }}
-    # This token can push to main, which servers update from, so only the steps that need it get it,
-    # and git gets it per command rather than from .git/config.
     steps:
-      # The repository uses SHA-256 object names; check out with git directly instead of relying on
-      # actions/checkout to support them.
+      # actions/checkout does not support SHA-256 repositories.
       - name: Check out
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -54,14 +49,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release create "$TAG" archive/omnisearch-"$TAG".txz archive/omnisearch.plg --verify-tag --title "$TAG" --notes-file archive/CHANGES.md
 
-      # After the release, so omnisearch.plg never points at a package that doesn't exist yet.
       - name: Commit omnisearch.plg to main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           auth="http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           cp archive/omnisearch.plg "$RUNNER_TEMP/omnisearch.plg"
-          # main can have moved since the checkout; an old main would make the push fail after the release.
           git -c "$auth" fetch -q origin "+refs/heads/main:refs/remotes/origin/main"
           git checkout -q -B main origin/main
           cp "$RUNNER_TEMP/omnisearch.plg" omnisearch.plg

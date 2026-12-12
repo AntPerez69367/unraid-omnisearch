@@ -94,8 +94,6 @@
 #omni-overlay .omni-action.omni-active { border-color: var(--omni-text); background: var(--omni-text); color: var(--omni-surface); }
 #omni-overlay .omni-status { padding: 0 18px; font-size: 0.9em; color: var(--omni-muted); }
 #omni-overlay .omni-status:not(:empty) { padding: 8px 18px; }
-/* Action results get a bar colored by outcome; search hints stay plain text.
-   Two classes so these beat .omni-status:not(:empty). */
 #omni-overlay .omni-status.omni-status-busy, #omni-overlay .omni-status.omni-status-done,
 #omni-overlay .omni-status.omni-status-warn, #omni-overlay .omni-status.omni-status-error {
   --omni-accent: var(--omni-muted);
@@ -197,7 +195,6 @@
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-btn.omnisearch-settings-order-eye:hover { margin-right: 8px; font-size: 13px; }
 #omnisearch-settings #omnisearch-settings-order-list .omnisearch-settings-order-hidden .omnisearch-settings-order-num { opacity: .6; }
 
-/* Confirm: the title slides out, the icon becomes the ×, then the question and its button slide in. */
 #omni-overlay .omni-item.omni-asking { position: relative; overflow: hidden; cursor: default; }
 #omni-overlay .omni-ask-cancel, #omni-overlay .omni-ask-yes {
   flex: none; margin: 0; min-width: 0; font: inherit; cursor: pointer; text-transform: none; letter-spacing: normal;
@@ -207,7 +204,6 @@
   color: var(--omni-muted); background: transparent; border: 1px solid var(--omni-border); border-radius: 50%;
 }
 #omni-overlay .omni-ask-cancel:hover { color: var(--omni-text); background: var(--omni-surface); }
-/* Matches the selected action button. */
 #omni-overlay .omni-ask-yes {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; font-size: 0.9em;
   color: var(--omni-surface); background: var(--omni-text); border: 1px solid var(--omni-text); border-radius: 6px;

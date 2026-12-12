@@ -1,22 +1,16 @@
 <?php
 require_once __DIR__ . '/lib-i18n.php';
 
-// Types that depend on a service. Without its pid file the type is "unavailable" and its favorites
-// show the <type>Unavailable string.
 const OMNI_SERVICES = ['container' => '/var/run/dockerd.pid', 'vm' => '/var/run/libvirt/libvirtd.pid'];
-// How far up the menu tree a page can be from its tab. Unraid's menus are 3 to 4 levels deep.
 const OMNI_MENU_DEPTH = 8;
 
-// confirm: string key of the question asked before running. msg: prefix of the status strings when it isn't the id.
 function omni_action(string $id, string $label, array $extra = []): array {
   return ['id' => $id, 'label' => omni_t($label)] + $extra;
 }
 
 function omni_query(string $value): string { return str_replace('%2F', '/', rawurlencode($value)); }
 
-// The parent menu of a page, as find_pages() in Unraid's PageBuilder.php reads Menu=:
-// "$display['users'] Tasks:3" is the value of $display['users'], else Tasks; "/file key=default" reads an ini file.
-// $iniKey and $fileKey are Unraid's get_ini_key() and get_file_key().
+// Mirrors find_pages() in Unraid's PageBuilder.php.
 function omni_menu(array $page, callable $iniKey, callable $fileKey): string {
   $tokens = preg_split('/\s+/', trim($page['Menu'] ?? ''));
   $first = $tokens[0] ?? '';
@@ -29,7 +23,6 @@ function omni_menu(array $page, callable $iniKey, callable $fileKey): string {
   return explode(':', (string)$menu)[0];
 }
 
-// $menuOf: page name => parent menu name, as Unraid resolves it. Returns name => ['url', 'root', 'parent'].
 function omni_page_tree(array $menuOf): array {
   $tree = [];
   foreach ($menuOf as $name => $menu) {
@@ -46,12 +39,11 @@ function omni_page_tree(array $menuOf): array {
 
 function omni_page_url(array $tree, string $name, string $default): string { return $tree[$name]['url'] ?? $default; }
 
-// Tabs have no Icon= header; these match their webGui menu.
 const OMNI_TAB_ICONS = ['Dashboard' => 'fa-tachometer', 'Main' => 'fa-hdd-o', 'Shares' => 'fa-folder-o', 'Users' => 'fa-user',
   'Settings' => 'fa-cog', 'Plugins' => 'fa-puzzle-piece', 'Docker' => 'fa-cubes', 'VMs' => 'fa-desktop', 'Apps' => 'fa-th',
   'Tools' => 'fa-wrench', 'Stats' => 'fa-bar-chart', 'About' => 'fa-info-circle', 'Favorites' => 'fa-star'];
 
-// Mirrors process_icon() in Unraid's MainContent.php. $dir: the page's folder under $docroot.
+// Mirrors process_icon() in Unraid's MainContent.php.
 function omni_page_icon(string $icon, string $dir, string $docroot): ?string {
   $icon = trim($icon);
   if (str_ends_with($icon, '.png')) {
@@ -63,7 +55,6 @@ function omni_page_icon(string $icon, string $dir, string $docroot): ?string {
   return str_starts_with($icon, 'fa-') ? $icon : "fa-$icon";
 }
 
-// Decimal units with three digits, as the webGui shows sizes. A value that rounds up to 1000 takes the next unit.
 function omni_size(float $kb): string {
   $n = $kb * 1024; $units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
   for ($u = 0; $n >= 999.5 && $u < count($units) - 1; $u++) $n /= 1000;
@@ -71,7 +62,6 @@ function omni_size(float $kb): string {
   return number_format($n, $decimals) . " {$units[$u]}";
 }
 
-// $own: page name => its own icon or null.
 function omni_inherited_icon(array $own, array $tree, string $name): string {
   for ($depth = 0, $cur = $name; $depth < OMNI_MENU_DEPTH && isset($tree[$cur]); $depth++) {
     if ($own[$cur] ?? null) return $own[$cur];
@@ -81,15 +71,12 @@ function omni_inherited_icon(array $own, array $tree, string $name): string {
   return OMNI_TAB_ICONS[$tree[$name]['root'] ?? ''] ?? 'fa-file-o';
 }
 
-// The subtitle of a page: "Tab" for a tab, else the title of the menu it is in, else its tab's name.
 function omni_page_subtitle(string $name, array $node, array $titleOf): string {
   if ($node['root'] === $name) return omni_t('tab');
   $menu = $node['parent'];
   return omni_translate_text($menu !== 'Tasks' && isset($titleOf[$menu]) ? $titleOf[$menu] : $node['root']);
 }
 
-// $site: name => Unraid page header. $enabled: Unraid's Cond check.
-// A page without an icon takes the icon of the nearest page above it that has one, else its tab's.
 function omni_pages(array $site, array $tree, callable $enabled, string $docroot = ''): array {
   $own = [];
   foreach ($site as $name => $p) {
@@ -100,7 +87,7 @@ function omni_pages(array $site, array $tree, callable $enabled, string $docroot
   foreach ($site as $name => $p) {
     $title = $p['Title'] ?? '';
     if ($title !== '') $titleOf[$name] = $title;
-    elseif (($tree[$name]['root'] ?? '') === $name) $titleOf[$name] = $name;   // top-level tabs have no Title
+    elseif (($tree[$name]['root'] ?? '') === $name) $titleOf[$name] = $name;
   }
   $items = [];
   foreach ($titleOf as $name => $title) {
@@ -116,7 +103,6 @@ function omni_pages(array $site, array $tree, callable $enabled, string $docroot
   return $items;
 }
 
-// $containers: DockerClient::getDockerContainers(). $info: DockerTemplates::getAllInfo().
 function omni_containers(array $containers, array $info): array {
   $items = [];
   foreach ($containers as $ct) {
@@ -124,7 +110,6 @@ function omni_containers(array $containers, array $info): array {
     $running = !empty($ct['Running']);
     $url = $tpl['url'] ?? '';
     if (!preg_match('#^https?://#i', $url)) $url = '';
-    // The shell comes from the container template. Unraid's terminal checks it too.
     $shell = preg_match('#^[A-Za-z0-9_./-]{1,64}$#', $tpl['shell'] ?? '') ? $tpl['shell'] : 'sh';
     $actions = $running && $url ? [omni_action('webui', 'openWebui', ['url' => $url, 'newTab' => true])] : [];
     $actions[] = omni_action('logs', 'logs', ['terminal' => ['docker', $name, '.log']]);
@@ -141,7 +126,6 @@ function omni_containers(array $containers, array $info): array {
   return $items;
 }
 
-// Unraid's VM state => the state Omnisearch shows and acts on. The VMs tab offers Resume for an unknown state too.
 function omni_vm_state(string $state): string {
   return match ($state) {
     'running' => 'running',
@@ -150,9 +134,7 @@ function omni_vm_state(string $state): string {
   };
 }
 
-// The web console of a VM, as VMMachines.php builds it. webConsole: the VM has a VNC or SPICE web console
-// (for Start with console); url: its address while the VM runs, else ''.
-// $autov: Unraid's autov(), which adds the file's version to the url.
+// Mirrors VMMachines.php.
 function omni_vm_console(object $lv, $res, string $name, bool $running, bool $web, string $host, callable $autov): array {
   $protocol = $lv->domain_get_vmrc_protocol($res);
   $port = $lv->domain_get_vnc_port($res);
@@ -166,7 +148,6 @@ function omni_vm_console(object $lv, $res, string $name, bool $running, bool $we
   return ['webConsole' => true, 'url' => $url];
 }
 
-// $lv: Unraid's Libvirt object. $domainCfg: domain.cfg (CONSOLE: web, remote or both).
 function omni_vm_list(object $lv, array $domainCfg, string $host, callable $autov): array {
   if (!$lv->enabled()) throw new RuntimeException('libvirt is not connected');
   $web = in_array($domainCfg['CONSOLE'] ?? 'web', ['web', 'both'], true);
@@ -183,7 +164,6 @@ function omni_vm_list(object $lv, array $domainCfg, string $host, callable $auto
   return $vms;
 }
 
-// $vms: omni_vm_list().
 function omni_vms(array $vms, string $vmsUrl): array {
   $items = [];
   foreach ($vms as $vm) {
@@ -208,7 +188,6 @@ function omni_vms(array $vms, string $vmsUrl): array {
   return $items;
 }
 
-// $shares: Unraid's shares.ini.
 function omni_shares(array $shares, string $sharesUrl): array {
   $items = [];
   foreach ($shares as $name => $s) {
@@ -216,7 +195,6 @@ function omni_shares(array $shares, string $sharesUrl): array {
     $items[] = [
       'type' => 'share', 'id' => "share:$name", 'title' => $name,
       'subtitle' => implode(' · ', array_filter([($s['comment'] ?? '') !== '' ? $s['comment'] : omni_t('share'),
-        // shares.ini has no size of the share itself; the Shares tab also shows only the free space.
         isset($s['free']) ? omni_t('free', omni_size((float)$s['free'])) : ''])),
       'icon' => 'fa-folder-o',
       'url' => "$sharesUrl/Share?name=" . omni_query($name),
@@ -226,7 +204,6 @@ function omni_shares(array $shares, string $sharesUrl): array {
   return $items;
 }
 
-// Which devices get a page, matching the Main tab. $pools: pool names; the other Cache entries are pool members.
 function omni_disk_shown(string $name, array $d, array $pools): bool {
   $status = $d['status'] ?? '';
   return match ($d['type'] ?? '') {
@@ -238,13 +215,11 @@ function omni_disk_shown(string $name, array $d, array $pools): bool {
   };
 }
 
-// Free space of a mounted file system, else the size of the device (parity), else ''.
 function omni_disk_space(array $d, bool $mounted): string {
   if ($mounted && isset($d['fsFree']) && (float)($d['fsSize'] ?? 0) > 0) return omni_t('freeOf', omni_size((float)($d['fsFree'] ?? 0)), omni_size((float)$d['fsSize']));
   return (float)($d['size'] ?? 0) > 0 ? omni_size((float)$d['size']) : '';
 }
 
-// $disks: Unraid's disks.ini. $pools: pool names (pools_filter). $bootPage: the boot device's page, Boot or Flash.
 function omni_disks(array $disks, array $pools, string $mainUrl, string $bootPage = 'Boot'): array {
   $items = [];
   foreach ($disks as $name => $d) {
@@ -270,7 +245,6 @@ function omni_disks(array $disks, array $pools, string $mainUrl, string $bootPag
   return $items;
 }
 
-// $users: Unraid's users.ini.
 function omni_users(array $users, string $usersUrl): array {
   $items = [];
   foreach ($users as $name => $u) {

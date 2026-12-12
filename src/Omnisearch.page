@@ -115,7 +115,6 @@ $(function () {
 
   if (!os) { showPanel('error', '_(The Omnisearch script did not load. Reload the page.)_'); return; }
 
-  // The browser handles these before the page sees them.
   const BLOCKED = ['ctrl+t', 'ctrl+w', 'ctrl+n', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+w', 'ctrl+tab', 'ctrl+shift+tab',
                    'meta+t', 'meta+w', 'meta+n', 'meta+q', 'meta+shift+t', 'meta+shift+n', 'meta+tab', 'alt+f4', 'alt+tab'];
   const WARN = {

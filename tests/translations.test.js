@@ -30,7 +30,7 @@ function build(files) {
     help: { omnisearch_settings_order_plug: '<p>Hilfe</p>' } } });
   ok(r.rc === 0 && /English, de_DE/.test(r.msg), 'valid translation builds: ' + r.msg.trim());
   const txt = fs.readFileSync(path.join(r.out, 'languages/de_DE/omnisearch.txt'), 'utf8');
-  const en = JSON.parse(fs.readFileSync(EN, 'utf8'));   // the expected lines follow the current English
+  const en = JSON.parse(fs.readFileSync(EN, 'utf8'));
   ok(txt.includes(`\n${langKey(en.searchBox.noResults)}=Keine Ergebnisse.\n`), 'key is the English text without punctuation');
   ok(txt.includes(`\n${langKey(en.containers.stopConfirm)}=Container %1 stoppen?\n`) && langKey(en.containers.stopConfirm).includes('%1'), 'placeholders kept');
   ok(txt.includes(':omnisearch_settings_order_plug:\n<p>Hilfe</p>\n:end'), 'help block');
@@ -52,7 +52,6 @@ function build(files) {
     r = build({ [file]: json });
     ok(r.rc === 1 && r.msg.includes(want), `refused: ${name} (${r.msg.trim()})`);
   }
-  // String keys used in the PHP: omni_t('key'). Action labels (omni_t($label)) are checked in sources.test.php.
   const english = Object.assign({}, ...Object.entries(JSON.parse(fs.readFileSync(EN, 'utf8'))).filter(([s]) => s !== 'help').map(([, k]) => k));
   const SRC = path.join(ROOT, 'src');
   const php = fs.readdirSync(path.join(SRC, 'include')).filter(f => f.endsWith('.php')).map(f => path.join(SRC, 'include', f))
