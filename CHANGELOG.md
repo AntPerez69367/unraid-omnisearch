@@ -3,6 +3,11 @@
 Versions are release dates (`YYYY.MM.DD`, with a letter for a second release on one day): Unraid compares
 plugin versions as text. Each release's section becomes its change notes in Unraid's plugin manager.
 
+## 2026.12.14
+
+- Added change workflow for automating releases and changelogs.
+- Added missing PluginAuthor
+
 ## 2026.12.11a
 
 - Fixed: the Plugins page was blurred and could not be clicked. The search box used the id that Unraid gives

@@ -1,2 +1,0 @@
-- Added change workflow for automating releases and changelogs.
-- Added missing PluginAuthor

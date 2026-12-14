@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "omnisearch">
 <!ENTITY author    "AntPerez69367">
-<!ENTITY version   "2026.12.11a">
-<!ENTITY sha256    "ec2f8ac4988b7ac42fc8f3c78ef13339137d69002e872fdeaffd696e2e32f2b2">
+<!ENTITY version   "2026.12.14">
+<!ENTITY sha256    "7a5182cc562eafa33189602a39e1380f39e957e3181fecf34315a65d44eb858e">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main">
 <!ENTITY pluginURL "&gitURL;/&name;.plg">
 <!ENTITY pkgURL    "https://github.com/AntPerez69367/unraid-omnisearch/releases/download/&version;/&name;-&version;.txz">
@@ -13,15 +13,8 @@
 
 <CHANGES>
 ###&version;
-- Fixed: the Plugins page was blurred and could not be clicked. The search box used the id that Unraid gives
-  to the plugin's row on that page.
-- The Plugins page shows a description of Omnisearch and a link to its support page.
-- The result of an action shows in a bar with an icon: green when it worked, orange for a warning, red
-  for an error. A message that the action worked goes away after 5 seconds; warnings and errors stay.
-- Fixed: while a VM ignored Stop (Unraid waits up to 30 seconds), Force stop did nothing and the "Wait"
-  message went away. Force stop now works at once, and the message stays until the result.
-- Stop and Force stop ask in their row instead of a browser dialog: the row turns into the question.
-  Push Enter (or click the action's button) to continue; push Esc (or click ×) to cancel.
+- Added change workflow for automating releases and changelogs.
+- Added missing PluginAuthor
 </CHANGES>
 
 <FILE Run="/bin/bash">
