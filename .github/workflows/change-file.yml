@@ -1,0 +1,50 @@
+name: Change file
+run-name: Change file
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: change-file-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  change-file:
+    runs-on: ubuntu-24.04
+    steps:
+      # actions/checkout does not support SHA-256 repositories.
+      - name: Check out
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Check the change files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+            --jq '.[] | select(.status != "removed" and (.filename | test("^changes/[^/]+\\.md$"))) | .filename')
+          [[ -n "$files" ]] || { echo "::error::This pull request has no change file. Add one with: just change"; exit 1; }
+          failed=0
+          while read -r file; do
+            if ! grep -q '[^[:space:]]' "$file"; then
+              echo "::error::$file is empty. Write the change details in it."
+              failed=1
+            elif grep -qF 'Replace this line with the change details' "$file"; then
+              echo "::error::$file still has the boilerplate. Replace it with the change details."
+              failed=1
+            else
+              echo "$file"
+            fi
+          done <<< "$files"
+          exit "$failed"

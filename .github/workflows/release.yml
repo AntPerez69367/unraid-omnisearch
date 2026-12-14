@@ -1,11 +1,8 @@
-# Add a "## <version>" section to CHANGELOG.md, then push a version tag on main to release, for example:
-#   git tag 2026.12.11 && git push origin 2026.12.11
 name: Release
-run-name: Release ${{ github.ref_name }}
+run-name: Release
 
 on:
-  push:
-    tags: ['[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -22,7 +19,6 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     env:
-      TAG: ${{ github.ref_name }}
       GH_REPO: ${{ github.repository }}
     steps:
       # actions/checkout does not support SHA-256 repositories.
@@ -30,35 +26,53 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::Run the release on main."; exit 1; }
           git init -q --object-format=sha256 -b main .
           git remote add origin "https://github.com/$GH_REPO.git"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
-            fetch -q origin "+refs/heads/main:refs/remotes/origin/main" "+refs/tags/$TAG:refs/tags/$TAG"
-          git merge-base --is-ancestor "$TAG" origin/main || { echo "::error::Tag $TAG is not on main."; exit 1; }
-          git checkout -q "$TAG"
+            fetch -q origin "+refs/heads/main:refs/remotes/origin/main" "+refs/tags/*:refs/tags/*"
+          git checkout -q -B main "$GITHUB_SHA"
+
+      - name: Choose the version
+        run: |
+          base=$(TZ=America/New_York date +%Y.%m.%d)
+          version=$base
+          for letter in {a..z}; do
+            git rev-parse -q --verify "refs/tags/$version" >/dev/null || break
+            version=$base$letter
+          done
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Version $version"
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4
         with:
           node-version: 22
 
       - name: Build
-        run: ./build.sh "$TAG"
+        run: |
+          tools/collect-changes.sh "$VERSION"
+          ./build.sh "$VERSION"
+
+      - name: Commit and tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp archive/omnisearch.plg omnisearch.plg
+          git add -A CHANGELOG.md changes omnisearch.plg
+          git -c user.name="github-actions[bot]" -c user.email="41898299+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Release $VERSION"
+          git tag "$VERSION"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            push -q origin "refs/tags/$VERSION"
 
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$TAG" archive/omnisearch-"$TAG".txz archive/omnisearch.plg --verify-tag --title "$TAG" --notes-file archive/CHANGES.md
+        run: gh release create "$VERSION" archive/omnisearch-"$VERSION".txz archive/omnisearch.plg --verify-tag --title "$VERSION" --notes-file archive/CHANGES.md
 
-      - name: Commit omnisearch.plg to main
+      - name: Push main
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          auth="http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          cp archive/omnisearch.plg "$RUNNER_TEMP/omnisearch.plg"
-          git -c "$auth" fetch -q origin "+refs/heads/main:refs/remotes/origin/main"
-          git checkout -q -B main origin/main
-          cp "$RUNNER_TEMP/omnisearch.plg" omnisearch.plg
-          git add omnisearch.plg
-          git -c user.name="github-actions[bot]" -c user.email="41898299+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Release $TAG"
-          git -c "$auth" push -q origin main
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            push -q origin main
