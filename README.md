@@ -13,7 +13,7 @@ or a settings page. You can also start or stop a container or a VM from the sear
 - **Manual:** on the **Plugins** tab, open **Install Plugin**, paste this URL, then click **Install**:
 
   ```
-  https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/omnisearch.plg
+  https://raw.githubusercontent.com/perez-anthony-j/unraid-omnisearch/main/omnisearch.plg
   ```
 
 Omnisearch installs on Unraid 7.0 or later. It is tested on Unraid 7.3.4. Updates show on the **Plugins** tab.
@@ -22,7 +22,7 @@ To remove Omnisearch, click **Remove** on the **Plugins** tab. This also deletes
 
 ## Support
 
-Report a bug or ask for a feature in [GitHub issues](https://github.com/AntPerez69367/unraid-omnisearch/issues).
+Report a bug or ask for a feature in [GitHub issues](https://github.com/perez-anthony-j/unraid-omnisearch/issues).
 Bug reports are accepted for Unraid 7.3.4 and later only. Write your Unraid version and the steps that cause the problem.
 
 ## Using it
@@ -262,7 +262,7 @@ To release, run `just release` (or run the `Release` workflow on `main` from the
 4. Runs `build.sh`, commits `CHANGELOG.md` and `omnisearch.plg` as `Release <version>`, and tags that commit.
 5. Publishes a GitHub Release with the package (`omnisearch-<version>.txz`) and `omnisearch.plg`, then pushes the commit to `main`.
 
-Unraid installs and updates from `https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/omnisearch.plg`;
+Unraid installs and updates from `https://raw.githubusercontent.com/perez-anthony-j/unraid-omnisearch/main/omnisearch.plg`;
 the `.plg` downloads the package from the Release and checks its SHA-256.
 
 - The workflow stops if `changes/` is empty.
