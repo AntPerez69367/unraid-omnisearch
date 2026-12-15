@@ -8,8 +8,11 @@
   <Icon>https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/images/omnisearch.png</Icon>
   <Project>https://github.com/AntPerez69367/unraid-omnisearch</Project>
   <Support>https://github.com/AntPerez69367/unraid-omnisearch/issues</Support>
-  <ReadMe>https://github.com/AntPerez69367/unraid-omnisearch#readme</ReadMe>
-  <License>https://github.com/AntPerez69367/unraid-omnisearch/blob/main/LICENSE</License>
+  <ReadMe>https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/README.md</ReadMe>
+  <License>MIT</License>
   <MinVer>7.0.0</MinVer>
+  <Screenshot>https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/images/demo.gif</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/images/screenshot-1.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main/images/screenshot-2.png</Screenshot>
   <ExtraSearchTerms>search spotlight launcher command palette hotkey shortcut favorites</ExtraSearchTerms>
 </Plugin>
