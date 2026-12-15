@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME=omnisearch
-AUTHOR="${AUTHOR:-AntPerez69367}"
-REPO="${REPO:-AntPerez69367/unraid-omnisearch}"
+AUTHOR="${AUTHOR:-perez-anthony-j}"
+REPO="${REPO:-perez-anthony-j/unraid-omnisearch}"
 VERSION="${1:-$(date +%Y.%m.%d)}"
 [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[a-z]?$ ]] || { echo "Version must look like 2026.12.11 or 2026.12.11a" >&2; exit 1; }
 PKG="archive/$NAME-$VERSION.txz"

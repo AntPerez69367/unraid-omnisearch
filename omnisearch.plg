@@ -1,15 +1,15 @@
 <?xml version="1.0" standalone="yes"?>
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "omnisearch">
-<!ENTITY author    "AntPerez69367">
+<!ENTITY author    "perez-anthony-j">
 <!ENTITY version   "2026.12.15">
 <!ENTITY sha256    "b55ccd525fef2c03d0f62d6151e9e07219b434892d6e94762424b98e91ac4493">
-<!ENTITY gitURL    "https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main">
+<!ENTITY gitURL    "https://raw.githubusercontent.com/perez-anthony-j/unraid-omnisearch/main">
 <!ENTITY pluginURL "&gitURL;/&name;.plg">
-<!ENTITY pkgURL    "https://github.com/AntPerez69367/unraid-omnisearch/releases/download/&version;/&name;-&version;.txz">
+<!ENTITY pkgURL    "https://github.com/perez-anthony-j/unraid-omnisearch/releases/download/&version;/&name;-&version;.txz">
 <!ENTITY pkg       "/boot/config/plugins/&name;/&name;-&version;.txz">
 ]>
-<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" support="https://github.com/AntPerez69367/unraid-omnisearch/issues" icon="search" min="7.0.0">
+<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" support="https://github.com/perez-anthony-j/unraid-omnisearch/issues" icon="search" min="7.0.0">
 
 <CHANGES>
 ###&version;
