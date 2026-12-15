@@ -274,7 +274,7 @@ the `.plg` downloads the package from the Release and checks its SHA-256.
 ## Community Applications
 
 - `ca_profile.xml` (repository root, required by CA): the profile shown for this repository.
-- `templates/omnisearch.xml`: the plugin's CA listing. It points to `omnisearch.plg` on `main`, so releases need no change here.
+- `plugins/omnisearch.xml`: the plugin's CA listing. It points to `omnisearch.plg` on `main`, so releases need no change here.
 - `images/omnisearch.png`: the icon (256 × 256).
 
 Before submitting at https://ca.unraid.net/submit/new, run its Validate and Scan steps on this repository.

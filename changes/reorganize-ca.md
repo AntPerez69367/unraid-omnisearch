@@ -1,0 +1,1 @@
+- Internal: moved the Community Applications listing file to `plugins/`. No change to the plugin.
