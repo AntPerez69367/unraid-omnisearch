@@ -3,6 +3,10 @@
 Versions are release dates (`YYYY.MM.DD`, with a letter for a second release on one day): Unraid compares
 plugin versions as text. Each release's section becomes its change notes in Unraid's plugin manager.
 
+## 2026.12.15
+
+- Internal: moved the Community Applications listing file to `plugins/`. No change to the plugin.
+
 ## 2026.12.14
 
 - Added change workflow for automating releases and changelogs.

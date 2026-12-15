@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "omnisearch">
 <!ENTITY author    "AntPerez69367">
-<!ENTITY version   "2026.12.14">
-<!ENTITY sha256    "7a5182cc562eafa33189602a39e1380f39e957e3181fecf34315a65d44eb858e">
+<!ENTITY version   "2026.12.15">
+<!ENTITY sha256    "b55ccd525fef2c03d0f62d6151e9e07219b434892d6e94762424b98e91ac4493">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/AntPerez69367/unraid-omnisearch/main">
 <!ENTITY pluginURL "&gitURL;/&name;.plg">
 <!ENTITY pkgURL    "https://github.com/AntPerez69367/unraid-omnisearch/releases/download/&version;/&name;-&version;.txz">
@@ -13,8 +13,7 @@
 
 <CHANGES>
 ###&version;
-- Added change workflow for automating releases and changelogs.
-- Added missing PluginAuthor
+- Internal: moved the Community Applications listing file to `plugins/`. No change to the plugin.
 </CHANGES>
 
 <FILE Run="/bin/bash">
